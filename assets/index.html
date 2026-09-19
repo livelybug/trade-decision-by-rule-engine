@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>决策规则引擎 · 信号录入台</title>
+<style>
+/* OD-LAYOUT-PRIMITIVES v1 — structure only: display, flex/grid, overflow, wrapping, ratio.
+   Put this @layer first; product CSS outside the layer always wins. */
+@layer od-layout {
+  :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
+
+  /* containers */
+  .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }
+  .od-row     { display: flex; align-items: center; gap: var(--od-gap, 8px); }
+  .od-row-top { display: flex; align-items: flex-start; gap: var(--od-gap, 8px); }
+  .od-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--od-gap, 8px); }
+  .od-fill    { flex: 1 1 0; min-width: 0; }
+  .od-fixed   { flex: none; }
+  .od-grid    { display: grid; gap: var(--od-gap, 12px); grid-template-columns: repeat(var(--od-cols, 3), minmax(0, 1fr)); }
+
+  /* stacked information: each piece is its own line — never sibling inline spans */
+  .od-stat, .od-field, .od-cell { display: grid; gap: var(--od-gap, 2px); }
+  :where(.od-stat,.od-field,.od-cell) > :where(*) { display: block; }
+  .od-tile { display: grid; grid-template-rows: auto 1fr; }
+  :where(.od-tile) > :where(*) { display: block; }
+
+  .od-media { display: block; width: 100%; height: auto; aspect-ratio: var(--od-ratio, auto); }
+  .od-media-cover { object-fit: cover; }
+
+  /* data text only — authored copy is rewritten to its budget instead */
+  .od-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .od-clamp-2, .od-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .od-clamp-2 { -webkit-line-clamp: 2; }
+  .od-clamp-3 { -webkit-line-clamp: 3; }
+  .od-lines-2 { min-height: calc(2 * 1.4em); }
+  .od-nowrap  { white-space: nowrap; }
+  .od-keep    { word-break: keep-all; overflow-wrap: anywhere; }
+
+  .od-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+  .od-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+
+  .od-rail { display: flex; gap: var(--od-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+             padding-inline: var(--od-rail-pad, 16px); scroll-padding-inline: var(--od-rail-pad, 16px); }
+  .od-rail::-webkit-scrollbar { display: none; }
+  :where(.od-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+  :where(.od-rail) > :where(:last-child) { margin-inline-end: var(--od-rail-pad, 16px); }
+
+  .od-spacer { flex: none; visibility: hidden; pointer-events: none; }
+  .od-touch  { min-width: 44px; min-height: 44px; }
+}
+/* /OD-LAYOUT-PRIMITIVES v1 */
+/* ===== 决策规则引擎 · 设计 tokens（apple-hig 底盘 × y2k 果冻组件）===== */
+:root{
+  --ground:#FFFFFF; --surface:#F5F5F7; --ink:#1D1D1F;
+  --muted:#6E6E73; --muted-lg:#86868B; --hairline:#D2D2D7; --accent:#0071E3;
+  --c-long:#D70015; --c-short:#007A47; --c-wait:#6E6E73;
+  --r-pill:9999px; --r-panel:22px; --r-small:12px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px; --sp-7:48px;
+  --shadow:0 1px 2px rgba(0,0,0,.04);
+  --aqua:inset 0 1px 0 rgba(255,255,255,.65);
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  --t-fast:200ms; --t-mid:280ms;
+  --banner-h:64px;
+  --font-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;
+  --font-display:ui-rounded,"SF Pro Rounded","Yuanti SC","PingFang SC",-apple-system,sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+/* overflow-x:clip：横向最终保险（不产生滚动容器，不影响吸顶）；
+   overflow-anchor:none：禁用滚动锚定——列表由 JS 末尾渲染，重载恢复滚动时吸顶组头会残留错位 */
+html{-webkit-text-size-adjust:100%;overflow-x:clip;overflow-anchor:none}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 var(--font-body)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+svg{display:block}
+
+/* ===== 结论横幅（吸顶常驻）===== */
+.banner{position:sticky;top:0;z-index:40;background:var(--ground);border-bottom:1px solid var(--hairline);
+  box-shadow:var(--shadow);min-height:var(--banner-h)}
+.banner-in{max-width:1440px;margin:0 auto;padding:var(--sp-4) var(--sp-4) var(--sp-3);display:flex;align-items:center;
+  gap:var(--sp-4);flex-wrap:wrap}
+.concl{display:flex;align-items:baseline;gap:var(--sp-2);min-width:8.5em}
+.concl-word{font:600 30px/1.15 var(--font-display);letter-spacing:.02em;transition:color var(--t-mid)}
+.cnt{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--hairline);border-radius:var(--r-pill);
+  padding:5px 12px 5px 9px;background:var(--surface);font-size:13px;line-height:1.2}
+.cnt-dot{width:9px;height:9px;border-radius:50%;flex:none}
+.cnt b{font:600 14px/1.2 var(--font-mono);font-variant-numeric:tabular-nums}
+.cnt.is-off{opacity:.55}
+.progress{display:flex;align-items:baseline;gap:5px;background:var(--surface);
+  border:1px solid var(--hairline);border-radius:var(--r-small);padding:4px 8px}
+.progress b{font:600 13px/1 var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.progress span{font-size:11px;color:var(--muted)}
+.rules-btn{display:inline-flex;align-items:center;gap:6px;margin-left:auto;border:1px solid var(--hairline);border-radius:var(--r-pill);
+  padding:8px 14px;font-size:13px;color:var(--accent);background:var(--ground);box-shadow:var(--aqua);
+  transition:transform var(--t-fast) var(--spring),background var(--t-fast)}
+.rules-btn:hover{background:var(--surface)}
+.rules-btn:active{transform:scale(.96)}
+.rules{display:none;max-width:1440px;margin:0 auto;padding:0 var(--sp-4) var(--sp-3)}
+.rules.open{display:block}
+.rules-list{display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3);background:var(--surface);
+  border-radius:var(--r-small);animation:fadein var(--t-mid) both}
+.rule-name{font:600 15px/1.3 var(--font-display)}
+.rule-cond{font-size:13px;color:var(--muted)}
+@keyframes fadein{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+.btn{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;border:1px solid var(--hairline);
+  border-radius:var(--r-pill);background:var(--ground);box-shadow:var(--aqua),var(--shadow);font-size:14px;
+  transition:transform var(--t-fast) var(--spring),background var(--t-fast)}
+.btn:hover{background:var(--surface)}
+.btn:active{transform:scale(.96)}
+.btn.danger{color:var(--c-long)}
+/* ===== 底部操作区（重置）===== */
+.bottom-acts{max-width:1440px;margin:0 auto;padding:0 var(--sp-4) var(--sp-6);display:flex;justify-content:flex-end}
+/* ===== 指标列表 ===== */
+.list{max-width:1440px;margin:0 auto;padding:var(--sp-6) var(--sp-4) var(--sp-5);display:flex;flex-direction:column;
+  gap:var(--sp-5)}
+.ghead{position:sticky;top:var(--banner-h);z-index:30;display:flex;align-items:center;gap:var(--sp-2);
+  width:100%;padding:var(--sp-2) var(--sp-2);margin:calc(-1 * var(--sp-3)) calc(-1 * var(--sp-2)) 0;
+  background:var(--ground);border-bottom:1px solid var(--hairline);text-align:left}
+.ghead:hover{background:var(--surface)}
+.ghead .chev{color:var(--muted-lg);transition:transform var(--t-fast)}
+.ghead[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.gname{font:600 18px/1.3 var(--font-display)}
+.gsum{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.gsum .cnt{padding:2px 10px 2px 7px;background:var(--surface);font-size:12px}
+.gsum .cnt b{font-size:12px}
+.gbody{display:grid;grid-template-columns:1fr;gap:var(--sp-2);padding-top:var(--sp-3);
+  animation:fadein var(--t-fast) both}
+.group.collapsed .gbody{display:none}
+.row{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;row-gap:var(--sp-2);min-height:44px;
+  padding:var(--sp-1) var(--sp-2);border-radius:var(--r-small);background:var(--ground)}
+.row:hover{background:var(--surface)}
+.ind-name{flex:1 1 0;min-width:0}
+.ind-name .od-truncate{font-size:16px}
+.sub{margin-left:calc(var(--sp-4) + 12px);position:relative}
+.sub::before{content:"";position:absolute;left:calc(-1 * var(--sp-4) - 6px);top:-4px;bottom:-4px;width:2px;
+  border-radius:1px;background:var(--hairline)}
+.parent-btn{display:inline-flex;align-items:center;gap:6px;color:var(--muted);border-radius:8px;
+  padding:4px;margin-left:calc(-1 * (6px + 4px));transition:transform var(--t-fast) var(--spring)}
+.parent-btn:active{transform:scale(.9)}
+.parent-btn .chev{color:var(--muted-lg);transition:transform var(--t-fast)}
+.parent-btn[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.parent-btn .n-kids{font:600 11px/1 var(--font-mono);color:var(--muted-lg);border:1px solid var(--hairline);
+  border-radius:var(--r-pill);padding:2px 6px}
+.children{display:flex;flex-direction:column;gap:var(--sp-2);margin:var(--sp-1) 0 var(--sp-2)}
+.children.hidden{display:none}
+
+/* 信号控件：下拉 + 左右循环按钮（y2k 果冻药丸）*/
+.ctrl{display:inline-flex;align-items:center;gap:6px;flex:none}
+.cyc{width:44px;height:44px;border-radius:var(--r-pill);display:inline-flex;align-items:center;justify-content:center;
+  background:var(--surface);border:1px solid var(--hairline);box-shadow:var(--aqua),var(--shadow);
+  transition:transform var(--t-fast) var(--spring),background var(--t-fast)}
+.cyc:hover{background:#EDEDF0}
+.cyc:active{transform:scale(.9)}
+.sig{height:44px;min-width:7.5em;border:1.5px solid var(--hairline);border-radius:var(--r-pill);padding:0 18px;
+  background:var(--ground);box-shadow:var(--aqua);font:600 15px/1 var(--font-body);text-align:center;
+  text-align-last:center;cursor:pointer;transition:border-color var(--t-fast),color var(--t-fast)}
+.sig.empty{color:var(--muted);border-style:dashed;font-weight:400}
+.sig:focus{outline:none;border-color:var(--accent)}
+.val-pop{animation:pop var(--t-fast) var(--spring) both}
+@keyframes pop{from{transform:scale(.85)}to{transform:scale(1)}}
+
+/* rollup 只读行 */
+.row.rollup{background:var(--surface)}
+.rollup-chip{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:var(--r-pill);
+  border:1.5px solid var(--hairline);background:var(--ground);font:600 15px/1 var(--font-body)}
+.rollup-mark{font-size:11px;font-weight:400;color:var(--muted);border:1px solid var(--hairline);
+  border-radius:var(--r-pill);padding:2px 8px}
+
+/* 重置确认弹窗 */
+.scrim{position:fixed;inset:0;z-index:60;background:rgba(29,29,31,.32);display:flex;align-items:center;
+  justify-content:center;padding:var(--sp-4)}
+.modal{width:min(420px,100%);background:var(--ground);border-radius:var(--r-panel);box-shadow:0 24px 48px rgba(0,0,0,.18);
+  padding:var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-3);animation:pop var(--t-mid) var(--spring) both}
+.modal h2{margin:0;font:600 19px/1.3 var(--font-display);display:flex;align-items:center;gap:10px}
+.modal h2 svg{color:var(--c-long)}
+.modal p{margin:0;color:var(--muted)}
+.modal b{color:var(--c-long);font-variant-numeric:tabular-nums}
+.modal-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--sp-2);margin-top:var(--sp-2)}
+.btn.primary{background:var(--c-long);border-color:var(--c-long);color:#fff}
+.btn.primary:hover{background:#B50012}
+[hidden]{display:none !important}
+
+/* ===== 响应式 ===== */
+@media (min-width:768px){
+  .gbody{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (min-width:1024px){
+  .gbody{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2) var(--sp-4)}
+  .row{grid-column:auto}
+  .children{margin-left:0}
+}
+@media (min-width:1440px){
+  .gbody{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .concl-word{font-size:34px}
+}
+@media (max-width:767px){
+  .banner-in{padding:var(--sp-4) var(--sp-3) var(--sp-3);gap:var(--sp-2)}
+  .concl-word{font-size:24px}
+  .list,.rules,.bottom-acts{padding-left:var(--sp-3);padding-right:var(--sp-3)}
+  .row{gap:var(--sp-2)}
+  .sig{min-width:6.5em}
+}
+@media (max-width:375px){
+  .sig{min-width:5.5em;padding:0 12px}
+  .banner-in{gap:var(--sp-1)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important}
+}
+</style>
+</head>
+<body>
+<header class="banner" id="banner">
+  <div class="banner-in">
+    <div class="concl">
+      <span class="concl-word" id="conclWord">—</span>
+      <div class="progress" aria-label="录入进度"><b id="progNow">0</b><span>/ <span id="progAll">0</span></span></div>
+    </div>
+    <button class="rules-btn" id="rulesBtn" aria-expanded="false" aria-controls="rulesPanel" style="color: rgb(29, 29, 31);">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      命中规则
+    </button>
+  </div>
+  <div class="rules" id="rulesPanel">
+    <div class="rules-list" id="rulesList"></div>
+  </div>
+</header>
+
+<main>
+  <div class="list" id="list" style="padding-top: 22px;"></div>
+</main>
+
+<div class="bottom-acts">
+  <button class="btn danger" id="resetBtn">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v2.7h-2.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    重置
+  </button>
+</div>
+
+<div class="scrim" id="scrim" hidden="">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalDesc">
+    <h2 id="modalTitle">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5 21.5 20h-19L12 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path><path d="M12 9.5v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><circle cx="12" cy="16.6" r=".9" fill="currentColor"></circle></svg>
+      重置全部信号？
+    </h2>
+    <p id="modalDesc">此操作将清空 <b id="resetN">0</b> 个已填信号，全部行回到初始值，且无法撤销。</p>
+    <div class="modal-acts">
+      <button class="btn" id="resetCancel">取消</button>
+      <button class="btn primary" id="resetConfirm">确认重置</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ===== 全局配置：按类型的信号枚举 + 红/绿/灰 语义映射（可整体替换）===== */
+const CONFIG = {
+  /* 附件 §8 信号类型总览 */
+  types: {
+    "1": { name: "类型 1 · 方向性信号", signals: ["多", "空", "NA", "等待"] },
+    "2": { name: "类型 2 · 临界点提醒", signals: ["临界点提醒", "NA"] },
+    "3": { name: "类型 3 · 限制性信号", signals: ["不能空", "不能多", "NA", "等待"] },
+    "4": { name: "类型 4 · 条件过滤",   signals: ["NA", "等待"] }
+  },
+  /* §6 中文市场惯例：红 = 偏多 · 绿 = 偏空 · 灰 = 中性（label → class）*/
+  classOf: {
+    "多": "long", "不能空": "long", "做多": "long",
+    "空": "short", "不能多": "short", "做空": "short",
+    "NA": "neutral", "等待": "neutral", "临界点提醒": "neutral", "观望": "neutral"
+  },
+  classes: {
+    long:    { label: "做多", color: "var(--c-long)"  },
+    short:   { label: "做空", color: "var(--c-short)" },
+    neutral: { label: "观望", color: "var(--c-wait)"  }
+  },
+  labelColor: {
+    "多": "var(--c-long)", "不能空": "var(--c-long)", "做多": "var(--c-long)",
+    "空": "var(--c-short)", "不能多": "var(--c-short)", "做空": "var(--c-short)",
+    "NA": "var(--c-wait)", "等待": "var(--c-wait)", "临界点提醒": "var(--c-wait)", "观望": "var(--c-wait)"
+  },
+  unfilledLabel: "未输入",
+  /* 综合结论：已录入方向性信号（多 vs 空，按类归并）多数派；平票或无方向性 → 观望 */
+  hitRules: [
+    { name: "方向性多数派", cond: "类型 1 已录入 2 行均为「多」，无反向「空」信号，触发多头条件" },
+    { name: "关键位限制", cond: "S&R rollup 汇总为「观望」：不能空（近支撑）与不能多（近阻力）同时成立，方向受限" },
+    { name: "条件过滤未通过", cond: "类型 4 存在「等待」信号（MAs flatten / 更高周期），暂不满足开仓条件" }
+  ]
+};
+const cls = l => CONFIG.classOf[l] || "neutral";
+const rowSignals = item => item.sig || CONFIG.types[item.t].signals;
+
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));/* ===== mock 指标数据：附件 §8 内嵌示例清单原样使用（类型 1–4 · 4 组 11 行 · 初始已填 9）===== */
+const DATA = [
+  { name: CONFIG.types["1"].name, items: [
+    { n: "EMA89 + DKX", t: "1", s: "多" },
+    { n: "HHHL / LHLL", t: "1", s: "多" },
+    { n: "Dows 123", t: "1", s: null }
+  ]},
+  { name: CONFIG.types["2"].name, items: [
+    { n: "连续 4 根同向线", t: "2", s: "临界点提醒" }
+  ]},
+  { name: CONFIG.types["3"].name, items: [
+    { n: "S&R（支撑阻力）", t: "3", m: "rollup", c: [
+      { n: "No short fall close to S", t: "3", s: "不能空" },
+      { n: "No long up close to R", t: "3", s: "不能多" } ] }
+  ]},
+  { name: CONFIG.types["4"].name, items: [
+    { n: "MAs flatten or oscillate no trade", t: "4", s: "等待" },
+    { n: "MAs of TF of one level higher flatten or oscillate no trade", t: "4", s: "等待" },
+    { n: "Expected price movement for TP and SL", t: "4", m: "manual", s: "NA", c: [
+      { n: "SL too small", t: "4", s: null } ] }
+  ]}
+];
+
+/* ===== 运行时状态 ===== */
+const state = { collapsedGroups: new Set(), collapsedParents: new Set() };
+
+/* rollup 父行 = 子行信号按类（红偏多/绿偏空/灰中性）多数派汇总；平票或无已填 → 观望/未输入 */
+function rollupOf(item) {
+  if (!item.c.some(ch => ch.s)) return null;
+  let long = 0, short = 0;
+  item.c.forEach(ch => {
+    const c = cls(ch.s);
+    if (c === "long") long++; else if (c === "short") short++;
+  });
+  if (long === short) return "观望";
+  return long > short ? "做多" : "做空";
+}
+const valueOf = item => item.m === "rollup" ? rollupOf(item) : item.s;
+
+/* ===== 图标 ===== */
+const I = {
+  chev: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  left: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 4L6 8l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  right: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+
+/* ===== 统计：全部行（含 rollup 汇总行）的类计数与进度 ===== */
+function tally() {
+  const t = { total: 0, filled: 0, byClass: { long: 0, short: 0, neutral: 0 } };
+  DATA.forEach(g => g.items.forEach(it => {
+    [it, ...(it.c || [])].forEach(row => {
+      const v = valueOf(row);
+      t.total++;
+      if (v) { t.filled++; t.byClass[cls(v)]++; }
+    });
+  }));
+  return t;
+}
+function conclusion(t) {
+  if (!t.filled) return null;
+  const { long, short } = t.byClass;
+  if (long === short) return "neutral";
+  return long > short ? "long" : "short";
+}
+
+function renderBanner() {
+  const t = tally(), id = conclusion(t);
+  const word = $("#conclWord");
+  word.textContent = id ? CONFIG.classes[id].label : CONFIG.unfilledLabel;
+  word.style.color = id ? CONFIG.classes[id].color : "var(--muted)";
+  $("#progNow").textContent = t.filled;
+  $("#progAll").textContent = t.total;
+  $("#resetN").textContent = t.filled;
+}
+function renderRules() {
+  $("#rulesList").innerHTML = CONFIG.hitRules.map(r =>
+    `<div class="od-field" style="--od-gap:2px"><span class="rule-name">${esc(r.name)}</span><span class="rule-cond">${esc(r.cond)}</span></div>`
+  ).join("");
+}
+
+/* ===== 行 HTML ===== */
+function sigSelect(item, key) {
+  const v = valueOf(item);
+  return `<select class="sig ${v ? "" : "empty"}" data-key="${key}" aria-label="${esc(item.n)} 信号" style="color:${v ? CONFIG.labelColor[v] : "var(--muted)"}">` +
+    `<option value="" ${v ? "" : "selected"}>${CONFIG.unfilledLabel}</option>` +
+    rowSignals(item).map(l => `<option value="${esc(l)}" ${v === l ? "selected" : ""}>${esc(l)}</option>`).join("") +
+    `</select>`;
+}
+function ctrlHTML(item, key) {
+  return `<span class="ctrl">` +
+    `<button type="button" class="cyc" data-act="prev" data-key="${key}" aria-label="${esc(item.n)}：上一个信号">${I.left}</button>` +
+    sigSelect(item, key) +
+    `<button type="button" class="cyc" data-act="next" data-key="${key}" aria-label="${esc(item.n)}：下一个信号">${I.right}</button>` +
+    `</span>`;
+}
+function rollupHTML(item) {
+  const v = valueOf(item);
+  return `<span class="rollup-chip" style="color:${v ? CONFIG.labelColor[v] : "var(--muted)"}">` +
+    `<span>${v ? v : CONFIG.unfilledLabel}</span>` +
+    `<span class="rollup-mark">rollup 自动汇总</span></span>`;
+}
+function childHTML(ch, key) {
+  return `<div class="row sub" data-key="${key}">` +
+    `<span class="ind-name od-fill"><span class="od-truncate" title="${esc(ch.n)}">${esc(ch.n)}</span></span>${ctrlHTML(ch, key)}</div>`;
+}
+function itemHTML(item, gi, ii) {
+  const key = `${gi}:${ii}`;
+  const hasKids = !!item.c;
+  const kidsOpen = hasKids && !state.collapsedParents.has(key);
+  const kids = hasKids ? item.c.map((ch, ci) => childHTML(ch, `${key}:${ci}`)).join("") : "";
+  const parentBtn = hasKids
+    ? `<button type="button" class="parent-btn" data-key="${key}" aria-expanded="${kidsOpen}" aria-label="${esc(item.n)}：${kidsOpen ? "折叠" : "展开"}二级指标">${I.chev}<span class="n-kids">${item.c.length}</span></button>`
+    : "";
+  const control = item.m === "rollup" ? rollupHTML(item) : ctrlHTML(item, key);
+  return `<div class="row ${item.m === "rollup" ? "rollup" : ""}" data-key="${key}">` +
+    `<span class="od-row od-fill" style="gap:4px">${parentBtn}<span class="ind-name od-fill"><span class="od-truncate" title="${esc(item.n)}">${esc(item.n)}</span></span></span>` +
+    `${control}</div>` +
+    (hasKids ? `<div class="children ${kidsOpen ? "" : "hidden"}" data-kids="${key}">${kids}</div>` : "");
+}
+function groupSummary(g) {
+  const by = { long: 0, short: 0, neutral: 0 };
+  g.items.forEach(it => [it, ...(it.c || [])].forEach(r => {
+    const v = valueOf(r); if (v) by[cls(v)]++;
+  }));
+  return `<span class="gsum">` + ["long", "short", "neutral"].map(k =>
+    `<span class="cnt ${by[k] ? "" : "is-off"}"><span class="cnt-dot" style="background:${CONFIG.classes[k].color}"></span>${CONFIG.classes[k].label}<b>${by[k]}</b></span>`
+  ).join("") + `</span>`;
+}
+function renderList() {
+  $("#list").innerHTML = DATA.map((g, gi) => {
+    const open = !state.collapsedGroups.has(gi);
+    return `<section class="group ${open ? "" : "collapsed"}" data-g="${gi}">` +
+      `<h2 style="margin:0;font-size:inherit;font-weight:inherit">` +
+      `<button type="button" class="ghead" data-g="${gi}" aria-expanded="${open}">` +
+      `<span class="chev">${I.chev}</span><span class="gname">${esc(g.name)}</span>${groupSummary(g)}</button></h2>` +
+      `<div class="gbody">${open ? g.items.map((it, ii) => itemHTML(it, gi, ii)).join("") : ""}</div>` +
+      `</section>`;
+  }).join("");
+}
+/* ===== 信号写入与局部刷新 ===== */
+function findRow(key) {
+  const [gi, ii, ci] = key.split(":").map(Number);
+  const item = DATA[gi].items[ii];
+  return ci === undefined ? { item, parent: item, gi }
+                         : { item: item.c[ci], parent: item, gi };
+}
+function refreshSelect(key) {
+  const sel = $(`.sig[data-key="${key}"]`);
+  if (!sel) return;
+  const { item } = findRow(key);
+  const v = valueOf(item);
+  sel.value = v || "";
+  sel.classList.toggle("empty", !v);
+  sel.style.color = v ? CONFIG.labelColor[v] : "var(--muted)";
+  sel.classList.remove("val-pop"); void sel.offsetWidth; sel.classList.add("val-pop");
+}
+function refreshRollup(parentKey) {
+  const chip = $(`.row[data-key="${parentKey}"] .rollup-chip`);
+  if (!chip) return;
+  const { item } = findRow(parentKey);
+  const v = valueOf(item);
+  chip.style.color = v ? CONFIG.labelColor[v] : "var(--muted)";
+  chip.firstElementChild.textContent = v ? v : CONFIG.unfilledLabel;
+}
+function refreshGroup(gi) {
+  const g = DATA[gi];
+  const gsum = $(`.group[data-g="${gi}"] .gsum`);
+  if (gsum) gsum.outerHTML = groupSummary(g);
+}
+function setSignal(key, val) {
+  const { item, parent, gi } = findRow(key);
+  if (item.m === "rollup") return;                  /* rollup 父行只读 */
+  item.s = val;
+  refreshSelect(key);
+  if (parent !== item && parent.m === "rollup") refreshRollup(`${gi}:${DATA[gi].items.indexOf(parent)}`);
+  refreshGroup(gi);
+  renderBanner();
+}
+
+/* 循环按钮：按该行类型的信号定义序回绕；未输入 → 右=首个 / 左=末个 */
+function cycle(key, act) {
+  const { item } = findRow(key);
+  const list = rowSignals(item);
+  const v = valueOf(item), len = list.length;
+  let next;
+  if (v == null) next = act === "next" ? list[0] : list[len - 1];
+  else {
+    const i = list.indexOf(v);
+    next = list[act === "next" ? (i + 1) % len : (i - 1 + len) % len];
+  }
+  setSignal(key, next);
+}
+
+/* ===== 事件绑定（委托）===== */
+$("#list").addEventListener("click", e => {
+  const ghead = e.target.closest(".ghead");
+  if (ghead) {
+    const gi = Number(ghead.dataset.g);
+    state.collapsedGroups.has(gi) ? state.collapsedGroups.delete(gi) : state.collapsedGroups.add(gi);
+    renderList(); return;
+  }
+  const pbtn = e.target.closest(".parent-btn");
+  if (pbtn) {
+    const key = pbtn.dataset.key;
+    state.collapsedParents.has(key) ? state.collapsedParents.delete(key) : state.collapsedParents.add(key);
+    renderList(); return;
+  }
+  const cyc = e.target.closest(".cyc");
+  if (cyc) cycle(cyc.dataset.key, cyc.dataset.act);
+});
+$("#list").addEventListener("change", e => {
+  const sel = e.target.closest(".sig");
+  if (sel) setSignal(sel.dataset.key, sel.value || null);
+});
+
+/* 命中规则展开 */
+$("#rulesBtn").addEventListener("click", () => {
+  const open = $("#rulesPanel").classList.toggle("open");
+  $("#rulesBtn").setAttribute("aria-expanded", open);
+  setBannerH();
+});
+
+/* 重置：破坏性操作，二次确认 */
+let lastFocus = null;
+function openReset() {
+  lastFocus = document.activeElement;
+  renderBanner();                                   /* 刷新 N */
+  $("#scrim").hidden = false;
+  $("#resetCancel").focus();
+}
+function closeReset() {
+  $("#scrim").hidden = true;
+  if (lastFocus) lastFocus.focus();
+}
+$("#resetBtn").addEventListener("click", openReset);
+$("#resetCancel").addEventListener("click", closeReset);
+$("#scrim").addEventListener("click", e => { if (e.target === $("#scrim")) closeReset(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("#scrim").hidden) closeReset();
+});
+$("#resetConfirm").addEventListener("click", () => {
+  DATA.forEach(g => g.items.forEach(it => {
+    it.s = it.m === "rollup" ? undefined : null;
+    (it.c || []).forEach(ch => { ch.s = null; });
+  }));
+  closeReset(); renderList(); renderBanner();
+});
+
+/* 吸顶偏移：组头紧贴横幅底部 */
+function setBannerH() {
+  document.documentElement.style.setProperty("--banner-h", $("#banner").offsetHeight + "px");
+}
+window.addEventListener("resize", setBannerH);
+
+/* ===== 初始化 ===== */
+renderRules();
+renderBanner();
+renderList();
+setBannerH();
+/* 重载恢复滚动位置后，强制重算一次吸顶，清除粘滞残留 */
+window.scrollTo(window.scrollX, window.scrollY);
+</script>
+
+
+</body></html>

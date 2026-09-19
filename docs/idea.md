@@ -2,6 +2,4 @@
 
 每个指标一行，然后每个指标有一个信号，由用户输入，有的指标有二级指标。
 
-最后综合所有的状态 得出一个综合状态。
-
-Now I want to design the web page UI for this application.
+最后综合所有的状态 得出一个综合状态放在顶部。
