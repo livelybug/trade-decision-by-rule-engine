@@ -38,7 +38,7 @@ function indicatorUiSchema(row) {
   if (row.children) {
     ui.children = {
       'ui:options': ARRAY_LOCKED,
-      items: row.children.map(() => ({ signal: RADIO })),
+      items: row.children.map(indicatorUiSchema),
     }
   }
   return ui
