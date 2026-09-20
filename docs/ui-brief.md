@@ -78,34 +78,56 @@
 
 ```markdown
 
-## 一、指标信号类型
+## 一、信号类型
 
-| 类型 | 可选信号 | 说明 |
-|---|---|---|
-| **类型 1** | 多 / 空 / NA / 等待 | 明确方向性信号 |
-| **类型 2** | 临界点提醒 / NA | 提示关键位置或转折可能 |
-| **类型 3** | 不能空 / 不能多 / NA / 等待 | 限制方向性操作 |
-| **类型 4** | NA / 等待 | 仅用于过滤或条件判断 |
+```yaml
+- type: 1
+  signals: [多, 空, NA, 等待]
+  description: 明确方向性信号
+- type: 2
+  signals: [临界点提醒, NA]
+  description: 提示关键位置或转折可能
+- type: 3
+  signals: [不能空, 不能多, NA, 等待]
+  description: 限制方向性操作
+- type: 4
+  signals: [NA, 等待]
+  description: 仅用于过滤或条件判断
+```
 
----
 
 ## 二、各交易指标明细
 
-| 指标名称 | 信号类型 | 说明 / 备注 |
-|---|---|---|
-| **EMA89 + DKX** | 1 | 多 / 空 / NA / 等待 |
-| **HHHL / LHLL** | 1 | 多 / 空 / NA / 等待 |
-| **连续 4 根同向线** | 2 | 提醒交易者某种临界点，或 NA |
-| **Dows 123** | 1 | 多 / 空 / NA / 等待 |
-| **S&R**（支撑阻力） | 3 | 由下方两个子指标共同决定 |
-| ├─ No short fall close to S | 3 | 不能空 |
-| └─ No long up close to R | 3 | 不能多 |
-| **MAs flatten or oscillate no trade** | 4 | NA / 等待 |
-| **MAs of TF of one level higher flatten or oscillate no trade** | 4 | NA / 等待 |
-| **Expected price movement for TP and SL** | 4 | NA / 等待 |
-| └─ SL too small | 4 | NA / 等待 |
+* 信号类型：请见上一个章节。
 
----
+```yaml
+- name: EMA89 + DKX
+  type: 1
+- name: HHHL / LHLL
+  type: 1
+- name: 连续 4 根同向线
+  type: 2
+- name: Dows 123
+  type: 1
+- name: S&R（支撑阻力）
+  type: 3
+  note: 由下方两个子指标共同决定
+  children:
+    - name: No short fall close to S
+      type: 3
+    - name: No long up close to R
+      type: 3
+- name: MAs flatten or oscillate no trade
+  type: 4
+- name: MAs of TF of one level higher flatten or oscillate no trade
+  type: 4
+- name: Expected price movement for TP and SL
+  type: 4
+  children:
+    - name: SL too small
+      type: 4
+
+```
 
 ```
 

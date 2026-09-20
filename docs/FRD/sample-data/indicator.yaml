@@ -1,0 +1,25 @@
+- name: EMA89 + DKX
+  type: 1
+- name: HHHL / LHLL
+  type: 1
+- name: 连续 4 根同向线
+  type: 2
+- name: Dows 123
+  type: 1
+- name: S&R(支撑阻力)
+  type: 3
+  note: 由下方两个子指标共同决定
+  children:
+    - name: No short fall close to S
+      type: 3
+    - name: No long up close to R
+      type: 3
+- name: MAs flatten or oscillate no trade
+  type: 4
+- name: MAs of TF of one level higher flatten or oscillate no trade
+  type: 4
+- name: Expected price movement for TP and SL
+  type: 4
+  children:
+    - name: SL too small
+      type: 4

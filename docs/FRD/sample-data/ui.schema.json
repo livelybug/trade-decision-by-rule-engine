@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "title": "交易信号录入",
+  "properties": {
+    "indicators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id":   { "type": "string" },
+          "name": { "type": "string" },
+          "signal": {
+            "type": "string",
+            "enum": ["long", "short", "wait", "none"],
+            "default": "none"
+          },
+          "subIndicators": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id":     { "type": "string" },
+                "name":   { "type": "string" },
+                "signal": { "type": "string", "enum": ["long","short","wait","none"] }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

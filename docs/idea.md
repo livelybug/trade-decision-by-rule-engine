@@ -3,3 +3,11 @@
 每个指标一行，然后每个指标有一个信号，由用户输入，有的指标有二级指标。
 
 最后综合所有的状态 得出一个综合状态放在顶部。
+
+
+# Tips
+* To get a single aggregated verdict, you either (a) give each outcome rule a priority and pick the highest-priority event, or (b) do a two-phase design (recommended — see below).
+github.com
+
+* For indicators with secondary (二级) indicators, don’t flatten them manually — the library’s path helper traverses nested fact data natively:
+
