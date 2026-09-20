@@ -51,6 +51,12 @@ test('script-owned fields: id hidden, name disabled', () => {
   expect(within(fs).getByDisplayValue('EMA89 + DKX').disabled).toBe(true)
 })
 
+test('name/signal keys hidden: no label elements render, only values', () => {
+  render(<SignalForm />)
+  const fs = itemFieldset('EMA89 + DKX')
+  expect(fs.querySelectorAll('label')).toHaveLength(0)
+})
+
 test('lists locked: no add/remove/order buttons, only submit', () => {
   render(<SignalForm />)
   const buttons = screen.getAllByRole('button')

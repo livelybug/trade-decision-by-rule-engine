@@ -17,8 +17,8 @@ const signalsByType = new Map(signalTypes.map((t) => [t.type, t.signals]))
 
 const DISABLED = { addable: false, orderable: false, removable: false }
 const ID_HIDDEN = { 'ui:widget': 'hidden' }
-const NAME_LOCKED = { 'ui:disabled': true }
-const SELECT = { 'ui:widget': 'select' }
+const NAME_LOCKED = { 'ui:disabled': true, 'ui:options': { label: false } }
+const SELECT = { 'ui:widget': 'select', 'ui:options': { label: false } }
 
 // Every tuple item's signal enum must equal its type's signals, order-exact,
 // recursing into children tuples.

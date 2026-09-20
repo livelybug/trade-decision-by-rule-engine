@@ -13,8 +13,9 @@ const OUT_DIR = join(scriptDir, '..', 'src', 'generated')
 
 const ARRAY_LOCKED = { addable: false, orderable: false, removable: false }
 const ID_HIDDEN = { 'ui:widget': 'hidden' }
-const NAME_LOCKED = { 'ui:disabled': true }
-const SIGNAL_SELECT = { 'ui:widget': 'select' }
+// label: false hides the property key; only the value shows (RJSF uiSchema.md).
+const NAME_LOCKED = { 'ui:disabled': true, 'ui:options': { label: false } }
+const SIGNAL_SELECT = { 'ui:widget': 'select', 'ui:options': { label: false } }
 
 // Tuple element: signal enum carries the per-type Chinese signals; id/name
 // are pinned by const so only signal is free input.
