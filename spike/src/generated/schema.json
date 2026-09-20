@@ -9,10 +9,12 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "integer"
+              "type": "integer",
+              "const": 0
             },
             "name": {
-              "type": "string"
+              "type": "string",
+              "const": "EMA89 + DKX"
             },
             "signal": {
               "type": "string",
@@ -29,10 +31,12 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "integer"
+              "type": "integer",
+              "const": 1
             },
             "name": {
-              "type": "string"
+              "type": "string",
+              "const": "HHHL / LHLL"
             },
             "signal": {
               "type": "string",
@@ -49,10 +53,12 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "integer"
+              "type": "integer",
+              "const": 2
             },
             "name": {
-              "type": "string"
+              "type": "string",
+              "const": "连续 4 根同向线"
             },
             "signal": {
               "type": "string",
@@ -67,10 +73,12 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "integer"
+              "type": "integer",
+              "const": 3
             },
             "name": {
-              "type": "string"
+              "type": "string",
+              "const": "Dows 123"
             },
             "signal": {
               "type": "string",
@@ -87,10 +95,12 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "integer"
+              "type": "integer",
+              "const": 4
             },
             "name": {
-              "type": "string"
+              "type": "string",
+              "const": "S&R(支撑阻力)"
             },
             "signal": {
               "type": "string",
@@ -111,10 +121,12 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "integer"
+                      "type": "integer",
+                      "const": 5
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "const": "No short fall close to S"
                     },
                     "signal": {
                       "type": "string",
@@ -131,10 +143,12 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "integer"
+                      "type": "integer",
+                      "const": 6
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "const": "No long up close to R"
                     },
                     "signal": {
                       "type": "string",
@@ -155,10 +169,12 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "integer"
+              "type": "integer",
+              "const": 7
             },
             "name": {
-              "type": "string"
+              "type": "string",
+              "const": "MAs flatten or oscillate no trade"
             },
             "signal": {
               "type": "string",
@@ -173,10 +189,12 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "integer"
+              "type": "integer",
+              "const": 8
             },
             "name": {
-              "type": "string"
+              "type": "string",
+              "const": "MAs of TF of one level higher flatten or oscillate no trade"
             },
             "signal": {
               "type": "string",
@@ -191,10 +209,12 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "integer"
+              "type": "integer",
+              "const": 9
             },
             "name": {
-              "type": "string"
+              "type": "string",
+              "const": "Expected price movement for TP and SL"
             },
             "signal": {
               "type": "string",
@@ -210,10 +230,12 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "integer"
+                      "type": "integer",
+                      "const": 10
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "const": "SL too small"
                     },
                     "signal": {
                       "type": "string",
