@@ -16,7 +16,9 @@ const signalTypes = readYaml('signal-type.yaml')
 const signalsByType = new Map(signalTypes.map((t) => [t.type, t.signals]))
 
 const DISABLED = { addable: false, orderable: false, removable: false }
-const RADIO = { 'ui:widget': 'radio' }
+const ID_HIDDEN = { 'ui:widget': 'hidden' }
+const NAME_LOCKED = { 'ui:disabled': true }
+const SELECT = { 'ui:widget': 'select' }
 
 // Every tuple item's signal enum must equal its type's signals, order-exact,
 // recursing into children tuples.
@@ -40,18 +42,16 @@ function checkTuple(items, rows, where) {
   })
 }
 
-// formData must cover every row (and child) with sequential ids and signal NA.
-function checkFormData(rows, dataRows, prefix = '') {
+// formData must cover every row (and child) with flat sequential ids from 0;
+// signal stays empty (untouched).
+function checkFormData(rows, dataRows, counter) {
   expect(dataRows).toHaveLength(rows.length)
   rows.forEach((row, i) => {
-    const id = prefix ? `${prefix}.${i + 1}` : `${i + 1}`
-    expect(dataRows[i], `${id} (${row.name})`).toMatchObject({
-      id,
-      name: row.name,
-      signal: 'NA',
-    })
+    const id = counter.next++
+    expect(dataRows[i], `${id} (${row.name})`).toMatchObject({ id, name: row.name })
+    expect(dataRows[i].signal, `${id} (${row.name})`).toBeUndefined()
     if (row.note) expect(dataRows[i].note).toBe(row.note)
-    if (row.children) checkFormData(row.children, dataRows[i].children, id)
+    if (row.children) checkFormData(row.children, dataRows[i].children, counter)
   })
 }
 
@@ -77,23 +77,29 @@ test('schema stays pure structure: no default key anywhere', () => {
   expect(findKeys(schema, 'default')).toEqual([])
 })
 
-test('formData covers all indicators and children, ids sequential, signal NA', () => {
+test('formData covers all indicators and children, ids from 0, signal empty', () => {
   const { formData } = buildArtifacts(indicators, signalTypes)
-  checkFormData(indicators, formData.indicators)
+  checkFormData(indicators, formData.indicators, { next: 0 })
 })
 
-test('uiSchema: per-item entries match tuple length, radio everywhere, arrays locked', () => {
+test('uiSchema: per-item entries match tuple length, dropdowns everywhere, arrays locked', () => {
   const { uiSchema } = buildArtifacts(indicators, signalTypes)
   const top = uiSchema.indicators
   expect(top['ui:options']).toEqual(DISABLED)
   expect(top.items).toHaveLength(indicators.length)
   indicators.forEach((row, i) => {
-    expect(top.items[i].signal, `items[${i}] (${row.name})`).toEqual(RADIO)
+    expect(top.items[i], `items[${i}] (${row.name})`).toMatchObject({
+      id: ID_HIDDEN,
+      name: NAME_LOCKED,
+      signal: SELECT,
+    })
     if (row.children) {
       const childUi = top.items[i].children
       expect(childUi['ui:options']).toEqual(DISABLED)
       expect(childUi.items).toHaveLength(row.children.length)
-      childUi.items.forEach((c) => expect(c.signal).toEqual(RADIO))
+      childUi.items.forEach((c) =>
+        expect(c).toMatchObject({ id: ID_HIDDEN, name: NAME_LOCKED, signal: SELECT })
+      )
     } else {
       expect(top.items[i].children).toBeUndefined()
     }
@@ -131,8 +137,8 @@ test('dataset B: mixed-type children get their own enums and ids', () => {
   expect(items[1].properties.children.items[0].properties.signal.enum).toEqual(['多', '空', 'NA'])
   expect(items[1].properties.children.items[1].properties.signal.enum).toEqual(['NA'])
   expect(uiSchema.indicators.items[1].children.items).toHaveLength(2)
-  checkFormData(indicatorsB, formData.indicators)
-  expect(formData.indicators[1].children.map((c) => c.id)).toEqual(['2.1', '2.2'])
+  checkFormData(indicatorsB, formData.indicators, { next: 0 })
+  expect(formData.indicators[1].children.map((c) => c.id)).toEqual([2, 3])
 })
 
 const indicatorsC = [{ name: '量能过滤', type: 4 }]
@@ -142,5 +148,5 @@ test('dataset C: single minimal indicator', () => {
   const { schema, formData } = buildArtifacts(indicatorsC, signalTypesC)
   expect(schema.properties.indicators.items).toHaveLength(1)
   expect(schema.properties.indicators.items[0].properties.signal.enum).toEqual(['NA', '等待'])
-  expect(formData.indicators).toEqual([{ id: '1', name: '量能过滤', signal: 'NA' }])
+  expect(formData.indicators).toEqual([{ id: 0, name: '量能过滤' }])
 })

@@ -12,14 +12,16 @@ const SOURCE_DIR = join(scriptDir, '..', '..', 'docs', 'FRD', 'sample-data')
 const OUT_DIR = join(scriptDir, '..', 'src', 'generated')
 
 const ARRAY_LOCKED = { addable: false, orderable: false, removable: false }
-const RADIO = { 'ui:widget': 'radio' }
+const ID_HIDDEN = { 'ui:widget': 'hidden' }
+const NAME_LOCKED = { 'ui:disabled': true }
+const SIGNAL_SELECT = { 'ui:widget': 'select' }
 
 // Tuple element: pure structure, enum carries the per-type Chinese signals.
 function indicatorSchema(row, signalsByType) {
   const signals = signalsByType.get(row.type)
   if (!signals) throw new Error(`unknown signal type ${row.type} for "${row.name}"`)
   const properties = {
-    id: { type: 'string' },
+    id: { type: 'integer' },
     name: { type: 'string' },
     signal: { type: 'string', enum: [...signals] },
   }
@@ -33,8 +35,9 @@ function indicatorSchema(row, signalsByType) {
   return { type: 'object', properties }
 }
 
+// id/name are script-owned; only signal is user input.
 function indicatorUiSchema(row) {
-  const ui = { signal: RADIO }
+  const ui = { id: ID_HIDDEN, name: NAME_LOCKED, signal: SIGNAL_SELECT }
   if (row.children) {
     ui.children = {
       'ui:options': ARRAY_LOCKED,
@@ -44,25 +47,22 @@ function indicatorUiSchema(row) {
   return ui
 }
 
-// All rows carry the shared initial signal NA.
-function indicatorFormData(row, id) {
-  const data = { id, name: row.name, signal: 'NA' }
-  if (row.note) data.note = row.note
-  if (row.children) {
-    data.children = row.children.map((child, i) =>
-      indicatorFormData(child, `${id}.${i + 1}`)
-    )
-  }
-  return data
+// Every row carries a flat sequential id (from 0, children included) and its
+// name from the YAML; signal is left out so it starts empty (untouched).
+function buildFormData(indicators) {
+  let nextId = 0
+  const walk = (rows) =>
+    rows.map((row) => {
+      const data = { id: nextId++, name: row.name }
+      if (row.note) data.note = row.note
+      if (row.children) data.children = walk(row.children)
+      return data
+    })
+  return { indicators: walk(indicators) }
 }
 
 export function buildArtifacts(indicators, signalTypes) {
   const signalsByType = new Map(signalTypes.map((t) => [t.type, t.signals]))
-  for (const { type, signals } of signalTypes) {
-    if (!signals.includes('NA')) {
-      throw new Error(`signal type ${type} lacks NA; initial value NA would be invalid`)
-    }
-  }
   return {
     schema: {
       type: 'object',
@@ -80,9 +80,7 @@ export function buildArtifacts(indicators, signalTypes) {
         items: indicators.map(indicatorUiSchema),
       },
     },
-    formData: {
-      indicators: indicators.map((row, i) => indicatorFormData(row, `${i + 1}`)),
-    },
+    formData: buildFormData(indicators),
   }
 }
 

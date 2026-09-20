@@ -5,23 +5,24 @@ import { SignalForm } from './SignalForm'
 
 afterEach(cleanup)
 
-// The fieldset of the array item whose prefilled name input matches.
+// The fieldset of the array item whose prefilled (disabled) name input matches.
 const itemFieldset = (name) => screen.getByDisplayValue(name).closest('fieldset')
-const radioLabels = (fieldset) =>
+const optionLabels = (fieldset) =>
   within(fieldset)
-    .getAllByRole('radio')
-    .map((r) => r.labels[0].textContent.trim())
+    .getAllByRole('option')
+    .map((o) => o.textContent)
 
-test('type-1 indicator: radios show Chinese labels, NA prefilled', () => {
+test('type-1 indicator: dropdown shows Chinese options, empty until touched', () => {
   render(<SignalForm />)
   const fs = itemFieldset('EMA89 + DKX')
-  expect(radioLabels(fs)).toEqual(['多', '空', 'NA', '等待'])
-  expect(within(fs).getByRole('radio', { name: 'NA' }).checked).toBe(true)
+  expect(within(fs).getByRole('combobox').value).toBe('')
+  expect(optionLabels(fs)).toEqual(['', '多', '空', 'NA', '等待'])
 })
 
 test('type-4 indicator: only its allowed options render', () => {
   render(<SignalForm />)
-  expect(radioLabels(itemFieldset('MAs flatten or oscillate no trade'))).toEqual([
+  expect(optionLabels(itemFieldset('MAs flatten or oscillate no trade'))).toEqual([
+    '',
     'NA',
     '等待',
   ])
@@ -29,17 +30,25 @@ test('type-4 indicator: only its allowed options render', () => {
 
 test('type-2 indicator: 临界点提醒 enum renders', () => {
   render(<SignalForm />)
-  expect(radioLabels(itemFieldset('连续 4 根同向线'))).toEqual(['临界点提醒', 'NA'])
+  expect(optionLabels(itemFieldset('连续 4 根同向线'))).toEqual(['', '临界点提醒', 'NA'])
 })
 
 test('children render with their own constrained options', () => {
   render(<SignalForm />)
-  expect(radioLabels(itemFieldset('No short fall close to S'))).toEqual([
+  expect(optionLabels(itemFieldset('No short fall close to S'))).toEqual([
+    '',
     '不能空',
     '不能多',
     'NA',
     '等待',
   ])
+})
+
+test('script-owned fields: id hidden, name disabled', () => {
+  render(<SignalForm />)
+  const fs = itemFieldset('EMA89 + DKX')
+  expect(fs.querySelector('input[type="hidden"]').value).toBe('0')
+  expect(within(fs).getByDisplayValue('EMA89 + DKX').disabled).toBe(true)
 })
 
 test('lists locked: no add/remove/order buttons, only submit', () => {
