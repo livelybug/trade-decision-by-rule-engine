@@ -20,10 +20,12 @@ const HIT_RULES = [
   },
 ]
 
-const CONCLUSION = {
-  long: { word: '做多', cls: 'long' },
-  short: { word: '做空', cls: 'short' },
-  neutral: { word: '观望', cls: 'neutral' },
+// key 同时是 .concl-word 的着色类；off = 尚未录入
+const CONCLUSION_WORD = {
+  long: '做多',
+  short: '做空',
+  neutral: '观望',
+  off: '未输入',
 }
 
 function App() {
@@ -31,7 +33,7 @@ function App() {
   const [rulesOpen, setRulesOpen] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const { total, filled, conclusion } = signalStats(formData)
-  const concl = CONCLUSION[conclusion]
+  const conclusionKey = conclusion ?? 'off'
 
   useEffect(() => {
     if (!resetOpen) return
@@ -45,8 +47,8 @@ function App() {
       <header className="banner">
         <div className="banner-in">
           <div className="concl">
-            <span className={`concl-word ${concl ? concl.cls : 'off'}`}>
-              {concl ? concl.word : '未输入'}
+            <span className={`concl-word ${conclusionKey}`}>
+              {CONCLUSION_WORD[conclusionKey]}
             </span>
             <div className="progress" role="status" aria-label="录入进度">
               <b>{filled}</b>
