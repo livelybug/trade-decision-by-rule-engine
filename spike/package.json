@@ -12,6 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@rjsf/core": "^6.10.1",
+    "@rjsf/validator-ajv8": "^6.10.1",
     "json-rules-engine": "^7.3.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"

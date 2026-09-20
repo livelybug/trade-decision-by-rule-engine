@@ -3,6 +3,7 @@ import { Engine } from 'json-rules-engine'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
+import { SignalForm } from './SignalForm'
 import './App.css'
 
 // Foul out any player who:
@@ -65,6 +66,10 @@ function App() {
         >
           Count is {count}
         </button>
+
+        <section className="signal-entry">
+          <SignalForm />
+        </section>
 
         <div className="rules-engine">
           <h2>json-rules-engine</h2>
