@@ -11,10 +11,16 @@
           "ui:widget": "hidden"
         },
         "name": {
-          "ui:disabled": true
+          "ui:disabled": true,
+          "ui:options": {
+            "label": false
+          }
         },
         "signal": {
-          "ui:widget": "select"
+          "ui:widget": "select",
+          "ui:options": {
+            "label": false
+          }
         }
       },
       {
@@ -22,10 +28,16 @@
           "ui:widget": "hidden"
         },
         "name": {
-          "ui:disabled": true
+          "ui:disabled": true,
+          "ui:options": {
+            "label": false
+          }
         },
         "signal": {
-          "ui:widget": "select"
+          "ui:widget": "select",
+          "ui:options": {
+            "label": false
+          }
         }
       },
       {
@@ -33,10 +45,16 @@
           "ui:widget": "hidden"
         },
         "name": {
-          "ui:disabled": true
+          "ui:disabled": true,
+          "ui:options": {
+            "label": false
+          }
         },
         "signal": {
-          "ui:widget": "select"
+          "ui:widget": "select",
+          "ui:options": {
+            "label": false
+          }
         }
       },
       {
@@ -44,10 +62,16 @@
           "ui:widget": "hidden"
         },
         "name": {
-          "ui:disabled": true
+          "ui:disabled": true,
+          "ui:options": {
+            "label": false
+          }
         },
         "signal": {
-          "ui:widget": "select"
+          "ui:widget": "select",
+          "ui:options": {
+            "label": false
+          }
         }
       },
       {
@@ -55,10 +79,16 @@
           "ui:widget": "hidden"
         },
         "name": {
-          "ui:disabled": true
+          "ui:disabled": true,
+          "ui:options": {
+            "label": false
+          }
         },
         "signal": {
-          "ui:widget": "select"
+          "ui:widget": "select",
+          "ui:options": {
+            "label": false
+          }
         },
         "children": {
           "ui:options": {
@@ -72,10 +102,16 @@
                 "ui:widget": "hidden"
               },
               "name": {
-                "ui:disabled": true
+                "ui:disabled": true,
+                "ui:options": {
+                  "label": false
+                }
               },
               "signal": {
-                "ui:widget": "select"
+                "ui:widget": "select",
+                "ui:options": {
+                  "label": false
+                }
               }
             },
             {
@@ -83,10 +119,16 @@
                 "ui:widget": "hidden"
               },
               "name": {
-                "ui:disabled": true
+                "ui:disabled": true,
+                "ui:options": {
+                  "label": false
+                }
               },
               "signal": {
-                "ui:widget": "select"
+                "ui:widget": "select",
+                "ui:options": {
+                  "label": false
+                }
               }
             }
           ]
@@ -97,10 +139,16 @@
           "ui:widget": "hidden"
         },
         "name": {
-          "ui:disabled": true
+          "ui:disabled": true,
+          "ui:options": {
+            "label": false
+          }
         },
         "signal": {
-          "ui:widget": "select"
+          "ui:widget": "select",
+          "ui:options": {
+            "label": false
+          }
         }
       },
       {
@@ -108,10 +156,16 @@
           "ui:widget": "hidden"
         },
         "name": {
-          "ui:disabled": true
+          "ui:disabled": true,
+          "ui:options": {
+            "label": false
+          }
         },
         "signal": {
-          "ui:widget": "select"
+          "ui:widget": "select",
+          "ui:options": {
+            "label": false
+          }
         }
       },
       {
@@ -119,10 +173,16 @@
           "ui:widget": "hidden"
         },
         "name": {
-          "ui:disabled": true
+          "ui:disabled": true,
+          "ui:options": {
+            "label": false
+          }
         },
         "signal": {
-          "ui:widget": "select"
+          "ui:widget": "select",
+          "ui:options": {
+            "label": false
+          }
         },
         "children": {
           "ui:options": {
@@ -136,10 +196,16 @@
                 "ui:widget": "hidden"
               },
               "name": {
-                "ui:disabled": true
+                "ui:disabled": true,
+                "ui:options": {
+                  "label": false
+                }
               },
               "signal": {
-                "ui:widget": "select"
+                "ui:widget": "select",
+                "ui:options": {
+                  "label": false
+                }
               }
             }
           ]
