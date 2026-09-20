@@ -1,0 +1,84 @@
+{
+  "indicators": {
+    "ui:options": {
+      "addable": false,
+      "orderable": false,
+      "removable": false
+    },
+    "items": [
+      {
+        "signal": {
+          "ui:widget": "radio"
+        }
+      },
+      {
+        "signal": {
+          "ui:widget": "radio"
+        }
+      },
+      {
+        "signal": {
+          "ui:widget": "radio"
+        }
+      },
+      {
+        "signal": {
+          "ui:widget": "radio"
+        }
+      },
+      {
+        "signal": {
+          "ui:widget": "radio"
+        },
+        "children": {
+          "ui:options": {
+            "addable": false,
+            "orderable": false,
+            "removable": false
+          },
+          "items": [
+            {
+              "signal": {
+                "ui:widget": "radio"
+              }
+            },
+            {
+              "signal": {
+                "ui:widget": "radio"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "signal": {
+          "ui:widget": "radio"
+        }
+      },
+      {
+        "signal": {
+          "ui:widget": "radio"
+        }
+      },
+      {
+        "signal": {
+          "ui:widget": "radio"
+        },
+        "children": {
+          "ui:options": {
+            "addable": false,
+            "orderable": false,
+            "removable": false
+          },
+          "items": [
+            {
+              "signal": {
+                "ui:widget": "radio"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

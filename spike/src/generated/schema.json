@@ -1,0 +1,234 @@
+{
+  "type": "object",
+  "title": "交易信号录入",
+  "properties": {
+    "indicators": {
+      "type": "array",
+      "items": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "signal": {
+              "type": "string",
+              "enum": [
+                "多",
+                "空",
+                "NA",
+                "等待"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "signal": {
+              "type": "string",
+              "enum": [
+                "多",
+                "空",
+                "NA",
+                "等待"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "signal": {
+              "type": "string",
+              "enum": [
+                "临界点提醒",
+                "NA"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "signal": {
+              "type": "string",
+              "enum": [
+                "多",
+                "空",
+                "NA",
+                "等待"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "signal": {
+              "type": "string",
+              "enum": [
+                "不能空",
+                "不能多",
+                "NA",
+                "等待"
+              ]
+            },
+            "note": {
+              "type": "string"
+            },
+            "children": {
+              "type": "array",
+              "items": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "signal": {
+                      "type": "string",
+                      "enum": [
+                        "不能空",
+                        "不能多",
+                        "NA",
+                        "等待"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "signal": {
+                      "type": "string",
+                      "enum": [
+                        "不能空",
+                        "不能多",
+                        "NA",
+                        "等待"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "signal": {
+              "type": "string",
+              "enum": [
+                "NA",
+                "等待"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "signal": {
+              "type": "string",
+              "enum": [
+                "NA",
+                "等待"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "signal": {
+              "type": "string",
+              "enum": [
+                "NA",
+                "等待"
+              ]
+            },
+            "children": {
+              "type": "array",
+              "items": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "signal": {
+                      "type": "string",
+                      "enum": [
+                        "NA",
+                        "等待"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
