@@ -16,13 +16,14 @@ const ID_HIDDEN = { 'ui:widget': 'hidden' }
 const NAME_LOCKED = { 'ui:disabled': true }
 const SIGNAL_SELECT = { 'ui:widget': 'select' }
 
-// Tuple element: pure structure, enum carries the per-type Chinese signals.
+// Tuple element: signal enum carries the per-type Chinese signals; id/name
+// are pinned by const so only signal is free input.
 function indicatorSchema(row, signalsByType) {
   const signals = signalsByType.get(row.type)
   if (!signals) throw new Error(`unknown signal type ${row.type} for "${row.name}"`)
   const properties = {
-    id: { type: 'integer' },
-    name: { type: 'string' },
+    id: { type: 'integer', const: row.id },
+    name: { type: 'string', const: row.name },
     signal: { type: 'string', enum: [...signals] },
   }
   if (row.note) properties.note = { type: 'string' }
@@ -47,22 +48,27 @@ function indicatorUiSchema(row) {
   return ui
 }
 
-// Every row carries a flat sequential id (from 0, children included) and its
-// name from the YAML; signal is left out so it starts empty (untouched).
-function buildFormData(indicators) {
-  let nextId = 0
-  const walk = (rows) =>
-    rows.map((row) => {
-      const data = { id: nextId++, name: row.name }
-      if (row.note) data.note = row.note
-      if (row.children) data.children = walk(row.children)
-      return data
-    })
-  return { indicators: walk(indicators) }
+// Assigns every row (and child) its flat sequential id, from 0.
+function withIds(rows, counter = { next: 0 }) {
+  return rows.map((row) => {
+    const item = { ...row, id: counter.next++ }
+    if (row.children) item.children = withIds(row.children, counter)
+    return item
+  })
+}
+
+// formData carries the same id/name the schema pins by const; signal is left
+// out so it starts empty (untouched).
+function indicatorFormData(row) {
+  const data = { id: row.id, name: row.name }
+  if (row.note) data.note = row.note
+  if (row.children) data.children = row.children.map(indicatorFormData)
+  return data
 }
 
 export function buildArtifacts(indicators, signalTypes) {
   const signalsByType = new Map(signalTypes.map((t) => [t.type, t.signals]))
+  const rows = withIds(indicators)
   return {
     schema: {
       type: 'object',
@@ -70,17 +76,17 @@ export function buildArtifacts(indicators, signalTypes) {
       properties: {
         indicators: {
           type: 'array',
-          items: indicators.map((row) => indicatorSchema(row, signalsByType)),
+          items: rows.map((row) => indicatorSchema(row, signalsByType)),
         },
       },
     },
     uiSchema: {
       indicators: {
         'ui:options': ARRAY_LOCKED,
-        items: indicators.map(indicatorUiSchema),
+        items: rows.map(indicatorUiSchema),
       },
     },
-    formData: buildFormData(indicators),
+    formData: { indicators: rows.map(indicatorFormData) },
   }
 }
 

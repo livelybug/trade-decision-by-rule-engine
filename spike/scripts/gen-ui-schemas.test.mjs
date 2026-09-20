@@ -72,7 +72,22 @@ test('real sample data: tuple enums match signal-type per type, order-exact', ()
   checkTuple(schema.properties.indicators.items, indicators, 'indicators')
 })
 
-test('schema stays pure structure: no default key anywhere', () => {
+test('schema pins id/name by const, matching formData exactly', () => {
+  const { schema, formData } = buildArtifacts(indicators, signalTypes)
+  const check = (items, dataRows) => {
+    items.forEach((item, i) => {
+      expect(item.properties.id, `item ${i}`).toEqual({
+        type: 'integer',
+        const: dataRows[i].id,
+      })
+      expect(item.properties.name).toEqual({ type: 'string', const: dataRows[i].name })
+      if (item.properties.children) check(item.properties.children.items, dataRows[i].children)
+    })
+  }
+  check(schema.properties.indicators.items, formData.indicators)
+})
+
+test('schema uses const only: no default key anywhere', () => {
   const { schema } = buildArtifacts(indicators, signalTypes)
   expect(findKeys(schema, 'default')).toEqual([])
 })
