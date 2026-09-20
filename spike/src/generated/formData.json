@@ -1,62 +1,51 @@
 {
   "indicators": [
     {
-      "id": "1",
-      "name": "EMA89 + DKX",
-      "signal": "NA"
+      "id": 0,
+      "name": "EMA89 + DKX"
     },
     {
-      "id": "2",
-      "name": "HHHL / LHLL",
-      "signal": "NA"
+      "id": 1,
+      "name": "HHHL / LHLL"
     },
     {
-      "id": "3",
-      "name": "连续 4 根同向线",
-      "signal": "NA"
+      "id": 2,
+      "name": "连续 4 根同向线"
     },
     {
-      "id": "4",
-      "name": "Dows 123",
-      "signal": "NA"
+      "id": 3,
+      "name": "Dows 123"
     },
     {
-      "id": "5",
+      "id": 4,
       "name": "S&R(支撑阻力)",
-      "signal": "NA",
       "note": "由下方两个子指标共同决定",
       "children": [
         {
-          "id": "5.1",
-          "name": "No short fall close to S",
-          "signal": "NA"
+          "id": 5,
+          "name": "No short fall close to S"
         },
         {
-          "id": "5.2",
-          "name": "No long up close to R",
-          "signal": "NA"
+          "id": 6,
+          "name": "No long up close to R"
         }
       ]
     },
     {
-      "id": "6",
-      "name": "MAs flatten or oscillate no trade",
-      "signal": "NA"
+      "id": 7,
+      "name": "MAs flatten or oscillate no trade"
     },
     {
-      "id": "7",
-      "name": "MAs of TF of one level higher flatten or oscillate no trade",
-      "signal": "NA"
+      "id": 8,
+      "name": "MAs of TF of one level higher flatten or oscillate no trade"
     },
     {
-      "id": "8",
+      "id": 9,
       "name": "Expected price movement for TP and SL",
-      "signal": "NA",
       "children": [
         {
-          "id": "8.1",
-          "name": "SL too small",
-          "signal": "NA"
+          "id": 10,
+          "name": "SL too small"
         }
       ]
     }

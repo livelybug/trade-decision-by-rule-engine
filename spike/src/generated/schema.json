@@ -9,7 +9,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "string"
+              "type": "integer"
             },
             "name": {
               "type": "string"
@@ -29,7 +29,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "string"
+              "type": "integer"
             },
             "name": {
               "type": "string"
@@ -49,7 +49,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "string"
+              "type": "integer"
             },
             "name": {
               "type": "string"
@@ -67,7 +67,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "string"
+              "type": "integer"
             },
             "name": {
               "type": "string"
@@ -87,7 +87,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "string"
+              "type": "integer"
             },
             "name": {
               "type": "string"
@@ -111,7 +111,7 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "integer"
                     },
                     "name": {
                       "type": "string"
@@ -131,7 +131,7 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "integer"
                     },
                     "name": {
                       "type": "string"
@@ -155,7 +155,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "string"
+              "type": "integer"
             },
             "name": {
               "type": "string"
@@ -173,7 +173,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "string"
+              "type": "integer"
             },
             "name": {
               "type": "string"
@@ -191,7 +191,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": "string"
+              "type": "integer"
             },
             "name": {
               "type": "string"
@@ -210,7 +210,7 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "integer"
                     },
                     "name": {
                       "type": "string"

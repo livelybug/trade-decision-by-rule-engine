@@ -7,28 +7,58 @@
     },
     "items": [
       {
+        "id": {
+          "ui:widget": "hidden"
+        },
+        "name": {
+          "ui:disabled": true
+        },
         "signal": {
-          "ui:widget": "radio"
+          "ui:widget": "select"
         }
       },
       {
+        "id": {
+          "ui:widget": "hidden"
+        },
+        "name": {
+          "ui:disabled": true
+        },
         "signal": {
-          "ui:widget": "radio"
+          "ui:widget": "select"
         }
       },
       {
+        "id": {
+          "ui:widget": "hidden"
+        },
+        "name": {
+          "ui:disabled": true
+        },
         "signal": {
-          "ui:widget": "radio"
+          "ui:widget": "select"
         }
       },
       {
+        "id": {
+          "ui:widget": "hidden"
+        },
+        "name": {
+          "ui:disabled": true
+        },
         "signal": {
-          "ui:widget": "radio"
+          "ui:widget": "select"
         }
       },
       {
+        "id": {
+          "ui:widget": "hidden"
+        },
+        "name": {
+          "ui:disabled": true
+        },
         "signal": {
-          "ui:widget": "radio"
+          "ui:widget": "select"
         },
         "children": {
           "ui:options": {
@@ -38,31 +68,61 @@
           },
           "items": [
             {
+              "id": {
+                "ui:widget": "hidden"
+              },
+              "name": {
+                "ui:disabled": true
+              },
               "signal": {
-                "ui:widget": "radio"
+                "ui:widget": "select"
               }
             },
             {
+              "id": {
+                "ui:widget": "hidden"
+              },
+              "name": {
+                "ui:disabled": true
+              },
               "signal": {
-                "ui:widget": "radio"
+                "ui:widget": "select"
               }
             }
           ]
         }
       },
       {
+        "id": {
+          "ui:widget": "hidden"
+        },
+        "name": {
+          "ui:disabled": true
+        },
         "signal": {
-          "ui:widget": "radio"
+          "ui:widget": "select"
         }
       },
       {
+        "id": {
+          "ui:widget": "hidden"
+        },
+        "name": {
+          "ui:disabled": true
+        },
         "signal": {
-          "ui:widget": "radio"
+          "ui:widget": "select"
         }
       },
       {
+        "id": {
+          "ui:widget": "hidden"
+        },
+        "name": {
+          "ui:disabled": true
+        },
         "signal": {
-          "ui:widget": "radio"
+          "ui:widget": "select"
         },
         "children": {
           "ui:options": {
@@ -72,8 +132,14 @@
           },
           "items": [
             {
+              "id": {
+                "ui:widget": "hidden"
+              },
+              "name": {
+                "ui:disabled": true
+              },
               "signal": {
-                "ui:widget": "radio"
+                "ui:widget": "select"
               }
             }
           ]
