@@ -1,18 +1,25 @@
-/* ===== 决策规则引擎 · 设计 tokens（apple-hig 底盘 × y2k 果冻组件），对齐 assets/index.html ===== */
+/* ===== 决策规则引擎 · 设计 tokens（Apple 设计语言，对齐 DESIGN.md）。
+   单一 Action Blue 交互色；SF Pro Display/Text；无 chrome 阴影/渐变。
+   语义色（多/空/观望）不在 DESIGN.md 词汇表内，属业务语义，保留。 */
 :root {
-  --ground: #ffffff;
-  --surface: #f5f5f7;
+  --canvas: #ffffff;
+  --canvas-parchment: #f5f5f7;
+  --surface-pearl: #fafafc;
   --ink: #1d1d1f;
-  --muted: #6e6e73;
-  --hairline: #d2d2d7;
-  --accent: #0071e3;
+  --ink-muted-80: #333333;
+  --ink-muted-48: #7a7a7a;
+  --divider-soft: #f0f0f0;
+  --hairline: #e0e0e0;
+  --primary: #0066cc;
+  --primary-focus: #0071e3;
+  --on-primary: #ffffff;
   --c-long: #d70015;
   --c-short: #007a47;
-  --c-wait: #6e6e73;
+  --c-wait: #7a7a7a;
 
+  --r-md: 11px;
+  --r-lg: 18px;
   --r-pill: 9999px;
-  --r-panel: 22px;
-  --r-small: 12px;
 
   --sp-1: 4px;
   --sp-2: 8px;
@@ -21,16 +28,13 @@
   --sp-5: 24px;
   --sp-6: 32px;
 
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --aqua: inset 0 1px 0 rgba(255, 255, 255, 0.65);
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --t-fast: 200ms;
   --t-mid: 280ms;
 
-  --font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC',
+  --font-body: 'SF Pro Text', system-ui, -apple-system, 'PingFang SC',
     'Helvetica Neue', sans-serif;
-  --font-display: ui-rounded, 'SF Pro Rounded', 'Yuanti SC', 'PingFang SC',
-    -apple-system, sans-serif;
+  --font-display: 'SF Pro Display', system-ui, -apple-system, 'PingFang SC',
+    sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
@@ -40,9 +44,10 @@
 
 body {
   margin: 0;
-  background: var(--ground);
+  background: var(--canvas);
   color: var(--ink);
-  font: 16px/1.5 var(--font-body);
+  font: 400 17px/1.47 var(--font-body);
+  letter-spacing: -0.374px;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -62,9 +67,8 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary-focus);
   outline-offset: 2px;
-  border-radius: 6px;
 }
 
 svg {
