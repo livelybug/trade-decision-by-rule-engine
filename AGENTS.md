@@ -1,3 +1,6 @@
+# General Rule
+* Use the "/find-docs" skill to retrieve documentation for React JSON Schema Form (RJSF) when you are lack of or not sure if you have suffient knowledge for the task.
+
 # AGENTS.md
 
 ## Agent skills
