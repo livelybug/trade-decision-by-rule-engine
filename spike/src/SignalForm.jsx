@@ -5,8 +5,12 @@ import schema from './generated/schema.json'
 import uiSchema from './generated/uiSchema.json'
 import initialFormData from './generated/formData.json'
 
-export function SignalForm() {
-  const [formData, setFormData] = useState(initialFormData)
+// Controlled when App passes value/onChange (banner/reset need formData);
+// self-contained otherwise (tests render it bare).
+export function SignalForm({ value, onChange }) {
+  const [inner, setInner] = useState(initialFormData)
+  const formData = value ?? inner
+  const setFormData = onChange ?? setInner
   return (
     <Form
       schema={schema}

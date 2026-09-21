@@ -14,8 +14,17 @@ const OUT_DIR = join(scriptDir, '..', 'src', 'generated')
 const ARRAY_LOCKED = { addable: false, orderable: false, removable: false }
 const ID_HIDDEN = { 'ui:widget': 'hidden' }
 // label: false hides the property key; only the value shows (RJSF uiSchema.md).
-const NAME_LOCKED = { 'ui:disabled': true, 'ui:options': { label: false } }
-const SIGNAL_SELECT = { 'ui:widget': 'select', 'ui:options': { label: false } }
+// classNames let App.css skin the semantic DOM without structural changes.
+const NAME_LOCKED = {
+  'ui:disabled': true,
+  'ui:options': { label: false, classNames: 'ind-name' },
+}
+// t{type} scopes the value color rules: option values are enum indexes, whose
+// meaning (红多/绿空/灰中性) differs per signal type.
+const signalSelect = (type) => ({
+  'ui:widget': 'select',
+  'ui:options': { label: false, classNames: `sig t${type}` },
+})
 
 // Tuple element: signal enum carries the per-type Chinese signals; id/name
 // are pinned by const so only signal is free input.
@@ -39,7 +48,7 @@ function indicatorSchema(row, signalsByType) {
 
 // id/name are script-owned; only signal is user input.
 function indicatorUiSchema(row) {
-  const ui = { id: ID_HIDDEN, name: NAME_LOCKED, signal: SIGNAL_SELECT }
+  const ui = { id: ID_HIDDEN, name: NAME_LOCKED, signal: signalSelect(row.type) }
   if (row.children) {
     ui.children = {
       'ui:options': ARRAY_LOCKED,

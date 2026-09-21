@@ -13,13 +13,15 @@
         "name": {
           "ui:disabled": true,
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "ind-name"
           }
         },
         "signal": {
           "ui:widget": "select",
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "sig t1"
           }
         }
       },
@@ -30,13 +32,15 @@
         "name": {
           "ui:disabled": true,
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "ind-name"
           }
         },
         "signal": {
           "ui:widget": "select",
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "sig t1"
           }
         }
       },
@@ -47,13 +51,15 @@
         "name": {
           "ui:disabled": true,
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "ind-name"
           }
         },
         "signal": {
           "ui:widget": "select",
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "sig t2"
           }
         }
       },
@@ -64,13 +70,15 @@
         "name": {
           "ui:disabled": true,
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "ind-name"
           }
         },
         "signal": {
           "ui:widget": "select",
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "sig t1"
           }
         }
       },
@@ -81,13 +89,15 @@
         "name": {
           "ui:disabled": true,
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "ind-name"
           }
         },
         "signal": {
           "ui:widget": "select",
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "sig t3"
           }
         },
         "children": {
@@ -104,13 +114,15 @@
               "name": {
                 "ui:disabled": true,
                 "ui:options": {
-                  "label": false
+                  "label": false,
+                  "classNames": "ind-name"
                 }
               },
               "signal": {
                 "ui:widget": "select",
                 "ui:options": {
-                  "label": false
+                  "label": false,
+                  "classNames": "sig t3"
                 }
               }
             },
@@ -121,13 +133,15 @@
               "name": {
                 "ui:disabled": true,
                 "ui:options": {
-                  "label": false
+                  "label": false,
+                  "classNames": "ind-name"
                 }
               },
               "signal": {
                 "ui:widget": "select",
                 "ui:options": {
-                  "label": false
+                  "label": false,
+                  "classNames": "sig t3"
                 }
               }
             }
@@ -141,13 +155,15 @@
         "name": {
           "ui:disabled": true,
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "ind-name"
           }
         },
         "signal": {
           "ui:widget": "select",
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "sig t4"
           }
         }
       },
@@ -158,13 +174,15 @@
         "name": {
           "ui:disabled": true,
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "ind-name"
           }
         },
         "signal": {
           "ui:widget": "select",
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "sig t4"
           }
         }
       },
@@ -175,13 +193,15 @@
         "name": {
           "ui:disabled": true,
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "ind-name"
           }
         },
         "signal": {
           "ui:widget": "select",
           "ui:options": {
-            "label": false
+            "label": false,
+            "classNames": "sig t4"
           }
         },
         "children": {
@@ -198,13 +218,15 @@
               "name": {
                 "ui:disabled": true,
                 "ui:options": {
-                  "label": false
+                  "label": false,
+                  "classNames": "ind-name"
                 }
               },
               "signal": {
                 "ui:widget": "select",
                 "ui:options": {
-                  "label": false
+                  "label": false,
+                  "classNames": "sig t4"
                 }
               }
             }
