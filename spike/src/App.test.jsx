@@ -11,15 +11,15 @@ const selectOf = (name) => within(itemFieldset(name)).getByRole('combobox')
 test('banner: progress and conclusion update live as signals are entered', () => {
   render(<App />)
   const progress = screen.getByRole('status')
-  expect(progress.textContent).toBe('0/ 11')
+  expect(progress.textContent).toBe('0/ 12')
   expect(screen.getByText('未输入').className).toContain('off')
 
   fireEvent.change(selectOf('EMA89 + DKX'), { target: { value: '0' } })
-  expect(progress.textContent).toBe('1/ 11')
+  expect(progress.textContent).toBe('1/ 12')
   expect(screen.getByText('做多').className).toContain('long')
 
   fireEvent.change(selectOf('HHHL / LHLL'), { target: { value: '1' } })
-  expect(progress.textContent).toBe('2/ 11')
+  expect(progress.textContent).toBe('2/ 12')
   expect(screen.getByText('观望').className).toContain('neutral')
 })
 
@@ -29,7 +29,7 @@ test('banner: short majority wins once short-class signals outnumber long', () =
   fireEvent.change(selectOf('No short fall close to S'), { target: { value: '1' } }) // 不能多 → short
   fireEvent.change(selectOf('No long up close to R'), { target: { value: '1' } }) // 不能多 → short
   expect(screen.getByText('做空').className).toContain('short')
-  expect(screen.getByRole('status').textContent).toBe('3/ 11')
+  expect(screen.getByRole('status').textContent).toBe('3/ 12')
 })
 
 test('reset: confirm modal states the cost, cancel keeps data, confirm restores initial', () => {
@@ -45,13 +45,13 @@ test('reset: confirm modal states the cost, cancel keeps data, confirm restores 
   fireEvent.click(screen.getByText('取消'))
   expect(screen.queryByText('重置全部信号？')).toBeNull()
   expect(selectOf('EMA89 + DKX').value).toBe('0')
-  expect(screen.getByRole('status').textContent).toBe('1/ 11')
+  expect(screen.getByRole('status').textContent).toBe('1/ 12')
 
   fireEvent.click(screen.getByText('重置'))
   fireEvent.click(screen.getByText('确认重置'))
   expect(screen.queryByText('重置全部信号？')).toBeNull()
   expect(selectOf('EMA89 + DKX').value).toBe('')
-  expect(screen.getByRole('status').textContent).toBe('0/ 11')
+  expect(screen.getByRole('status').textContent).toBe('0/ 12')
   expect(screen.getByText('未输入')).toBeTruthy()
 })
 

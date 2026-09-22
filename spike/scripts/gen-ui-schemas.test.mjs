@@ -20,15 +20,26 @@ const ID_HIDDEN = { 'ui:widget': 'hidden' }
 const NAME_LOCKED = { 'ui:disabled': true, 'ui:options': { label: false } }
 const SELECT = { 'ui:widget': 'select', 'ui:options': { label: false } }
 
+// Per-row uiSchema entry: signal select only for types taking user input.
+const expectedUi = (row) => {
+  const expected = { id: ID_HIDDEN, name: NAME_LOCKED }
+  if (signalsByType.get(row.type).length > 0) expected.signal = SELECT
+  return expected
+}
+
 // Every tuple item's signal enum must equal its type's signals, order-exact,
-// recursing into children tuples.
+// recursing into children tuples. Types with an empty signal set (integrator,
+// type 1) take no user input: no signal property at all.
 function checkTuple(items, rows, where) {
   expect(items, where).toHaveLength(rows.length)
   rows.forEach((row, i) => {
     const item = items[i]
-    expect(item.properties.signal.enum, `${where}[${i}] (${row.name})`).toEqual(
-      signalsByType.get(row.type)
-    )
+    const signals = signalsByType.get(row.type)
+    if (signals.length === 0) {
+      expect(item.properties.signal, `${where}[${i}] (${row.name})`).toBeUndefined()
+    } else {
+      expect(item.properties.signal.enum, `${where}[${i}] (${row.name})`).toEqual(signals)
+    }
     if (row.note) {
       expect(item.properties.note, `${where}[${i}].note`).toEqual({ type: 'string' })
     } else {
@@ -103,18 +114,12 @@ test('uiSchema: per-item entries match tuple length, dropdowns everywhere, array
   expect(top['ui:options']).toEqual(DISABLED)
   expect(top.items).toHaveLength(indicators.length)
   indicators.forEach((row, i) => {
-    expect(top.items[i], `items[${i}] (${row.name})`).toMatchObject({
-      id: ID_HIDDEN,
-      name: NAME_LOCKED,
-      signal: SELECT,
-    })
+    expect(top.items[i], `items[${i}] (${row.name})`).toMatchObject(expectedUi(row))
     if (row.children) {
       const childUi = top.items[i].children
       expect(childUi['ui:options']).toEqual(DISABLED)
       expect(childUi.items).toHaveLength(row.children.length)
-      childUi.items.forEach((c) =>
-        expect(c).toMatchObject({ id: ID_HIDDEN, name: NAME_LOCKED, signal: SELECT })
-      )
+      childUi.items.forEach((c, j) => expect(c).toMatchObject(expectedUi(row.children[j])))
     } else {
       expect(top.items[i].children).toBeUndefined()
     }
@@ -164,4 +169,31 @@ test('dataset C: single minimal indicator', () => {
   expect(schema.properties.indicators.items).toHaveLength(1)
   expect(schema.properties.indicators.items[0].properties.signal.enum).toEqual(['NA', '等待'])
   expect(formData.indicators).toEqual([{ id: 0, name: '量能过滤' }])
+})
+
+// Issue #8: source rows are closed structs — an unknown key fails the run
+// naming the row and the key, instead of silently generating a form
+// without that field.
+const indicatorsD = [{ name: '加权均线', type: 2, weight: 3 }]
+
+test('dataset D: unknown indicator key fails with row name and key', () => {
+  expect(() => buildArtifacts(indicatorsD, signalTypesB)).toThrow(
+    'unknown key weight for indicator "加权均线"'
+  )
+})
+
+test('dataset D: child rows are validated too', () => {
+  const withChild = [
+    { name: '形态组合', type: 1, children: [{ name: '子形态', type: 4, window: 5 }] },
+  ]
+  expect(() => buildArtifacts(withChild, signalTypesB)).toThrow(
+    'unknown key window for indicator "子形态"'
+  )
+})
+
+test('dataset E: unknown signal-type key fails with type and key', () => {
+  const badTypes = [{ type: 2, signals: ['多'], description: 'known ignore', unit: '%' }]
+  expect(() => buildArtifacts(indicatorsB, badTypes)).toThrow(
+    'unknown key unit for signal type 2'
+  )
 })

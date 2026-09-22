@@ -12,14 +12,26 @@ const optionLabels = (fieldset) =>
     .getAllByRole('option')
     .map((o) => o.textContent)
 
-test('type-1 indicator: dropdown shows Chinese options, empty until touched', () => {
+test('type-2 indicator: dropdown shows Chinese options, empty until touched', () => {
   render(<SignalForm />)
   const fs = itemFieldset('EMA89 + DKX')
   expect(within(fs).getByRole('combobox').value).toBe('')
   expect(optionLabels(fs)).toEqual(['', '多', '空', 'NA', '等待'])
 })
 
-test('type-4 indicator: only its allowed options render', () => {
+test('type-1 integrator rows take no signal input: no own combobox', () => {
+  render(<SignalForm />)
+  for (const name of ['S&R(支撑阻力)', 'Forecast']) {
+    const fs = itemFieldset(name)
+    // Comboboxes of nested children (inside _children_ fieldsets) don't count.
+    const own = within(fs)
+      .queryAllByRole('combobox')
+      .filter((s) => !s.closest("fieldset[id*='_children_']"))
+    expect(own, name).toHaveLength(0)
+  }
+})
+
+test('type-5 indicator: only its allowed options render', () => {
   render(<SignalForm />)
   expect(optionLabels(itemFieldset('MAs flatten or oscillate no trade'))).toEqual([
     '',
@@ -28,7 +40,7 @@ test('type-4 indicator: only its allowed options render', () => {
   ])
 })
 
-test('type-2 indicator: 临界点提醒 enum renders', () => {
+test('type-3 indicator: 临界点提醒 enum renders', () => {
   render(<SignalForm />)
   expect(optionLabels(itemFieldset('连续 4 根同向线'))).toEqual(['', '临界点提醒', 'NA'])
 })
@@ -42,6 +54,7 @@ test('children render with their own constrained options', () => {
     'NA',
     '等待',
   ])
+  expect(optionLabels(itemFieldset('SL too small'))).toEqual(['', 'NA', '未就绪'])
 })
 
 test('script-owned fields: id hidden, name disabled', () => {
