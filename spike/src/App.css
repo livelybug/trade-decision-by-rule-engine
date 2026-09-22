@@ -364,7 +364,7 @@
     font-size: 34px;
   }
 }
-@media (min-width: 768px) {
+@media (min-width: 1201px) {
   .signal-entry #root_indicators > .array-item-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -379,7 +379,7 @@
     font-size: 40px;
   }
 }
-@media (min-width: 1440px) {
+@media (min-width: 1901px) {
   .signal-entry #root_indicators > .array-item-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
