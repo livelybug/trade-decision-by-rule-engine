@@ -7,8 +7,8 @@ const flat = (signals) => ({
   indicators: signals.map((s, i) => ({ id: i, name: `row ${i}`, signal: s })),
 })
 
-test('initial formData: 11 rows, none filled, no conclusion', () => {
-  expect(signalStats(initialFormData)).toEqual({ total: 11, filled: 0, conclusion: null })
+test('initial formData: 12 rows, none filled, no conclusion', () => {
+  expect(signalStats(initialFormData)).toEqual({ total: 12, filled: 0, conclusion: null })
 })
 
 test('two long-class signals (多 + 不能空) conclude long', () => {
@@ -38,7 +38,7 @@ test('only neutral-class filled: filled > 0, conclusion neutral', () => {
 test('children count toward total and filled', () => {
   const formData = JSON.parse(JSON.stringify(initialFormData))
   formData.indicators[4].children[0].signal = '多'
-  expect(signalStats(formData)).toEqual({ total: 11, filled: 1, conclusion: 'long' })
+  expect(signalStats(formData)).toEqual({ total: 12, filled: 1, conclusion: 'long' })
 })
 
 test('empty-string signal is unfilled; missing indicators guard', () => {

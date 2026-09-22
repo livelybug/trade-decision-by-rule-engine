@@ -279,12 +279,12 @@
   border-style: dashed;
   font-weight: 400;
 }
-.signal-entry .t1 select:has(option:checked[value='0']),
-.signal-entry .t3 select:has(option:checked[value='0']) {
+.signal-entry .t2 select:has(option:checked[value='0']),
+.signal-entry .t4 select:has(option:checked[value='0']) {
   color: var(--c-long);
 }
-.signal-entry .t1 select:has(option:checked[value='1']),
-.signal-entry .t3 select:has(option:checked[value='1']) {
+.signal-entry .t2 select:has(option:checked[value='1']),
+.signal-entry .t4 select:has(option:checked[value='1']) {
   color: var(--c-short);
 }
 

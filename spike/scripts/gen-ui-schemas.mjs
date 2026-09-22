@@ -27,15 +27,17 @@ const signalSelect = (type) => ({
 })
 
 // Tuple element: signal enum carries the per-type Chinese signals; id/name
-// are pinned by const so only signal is free input.
+// are pinned by const so only signal is free input. Integrator rows (empty
+// signal set, type 1) take no user input — their signal is derived from
+// children, so no signal property is generated.
 function indicatorSchema(row, signalsByType) {
   const signals = signalsByType.get(row.type)
   if (!signals) throw new Error(`unknown signal type ${row.type} for "${row.name}"`)
   const properties = {
     id: { type: 'integer', const: row.id },
     name: { type: 'string', const: row.name },
-    signal: { type: 'string', enum: [...signals] },
   }
+  if (signals.length > 0) properties.signal = { type: 'string', enum: [...signals] }
   if (row.note) properties.note = { type: 'string' }
   if (row.children) {
     properties.children = {
@@ -46,13 +48,15 @@ function indicatorSchema(row, signalsByType) {
   return { type: 'object', properties }
 }
 
-// id/name are script-owned; only signal is user input.
-function indicatorUiSchema(row) {
-  const ui = { id: ID_HIDDEN, name: NAME_LOCKED, signal: signalSelect(row.type) }
+// id/name are script-owned; only signal is user input — none for integrator
+// rows (empty signal set).
+function indicatorUiSchema(row, signalsByType) {
+  const ui = { id: ID_HIDDEN, name: NAME_LOCKED }
+  if (signalsByType.get(row.type).length > 0) ui.signal = signalSelect(row.type)
   if (row.children) {
     ui.children = {
       'ui:options': ARRAY_LOCKED,
-      items: row.children.map(indicatorUiSchema),
+      items: row.children.map((child) => indicatorUiSchema(child, signalsByType)),
     }
   }
   return ui
@@ -93,7 +97,7 @@ export function buildArtifacts(indicators, signalTypes) {
     uiSchema: {
       indicators: {
         'ui:options': ARRAY_LOCKED,
-        items: rows.map(indicatorUiSchema),
+        items: rows.map((row) => indicatorUiSchema(row, signalsByType)),
       },
     },
     formData: { indicators: rows.map(indicatorFormData) },

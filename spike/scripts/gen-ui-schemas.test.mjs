@@ -20,15 +20,26 @@ const ID_HIDDEN = { 'ui:widget': 'hidden' }
 const NAME_LOCKED = { 'ui:disabled': true, 'ui:options': { label: false } }
 const SELECT = { 'ui:widget': 'select', 'ui:options': { label: false } }
 
+// Per-row uiSchema entry: signal select only for types taking user input.
+const expectedUi = (row) => {
+  const expected = { id: ID_HIDDEN, name: NAME_LOCKED }
+  if (signalsByType.get(row.type).length > 0) expected.signal = SELECT
+  return expected
+}
+
 // Every tuple item's signal enum must equal its type's signals, order-exact,
-// recursing into children tuples.
+// recursing into children tuples. Types with an empty signal set (integrator,
+// type 1) take no user input: no signal property at all.
 function checkTuple(items, rows, where) {
   expect(items, where).toHaveLength(rows.length)
   rows.forEach((row, i) => {
     const item = items[i]
-    expect(item.properties.signal.enum, `${where}[${i}] (${row.name})`).toEqual(
-      signalsByType.get(row.type)
-    )
+    const signals = signalsByType.get(row.type)
+    if (signals.length === 0) {
+      expect(item.properties.signal, `${where}[${i}] (${row.name})`).toBeUndefined()
+    } else {
+      expect(item.properties.signal.enum, `${where}[${i}] (${row.name})`).toEqual(signals)
+    }
     if (row.note) {
       expect(item.properties.note, `${where}[${i}].note`).toEqual({ type: 'string' })
     } else {
@@ -103,18 +114,12 @@ test('uiSchema: per-item entries match tuple length, dropdowns everywhere, array
   expect(top['ui:options']).toEqual(DISABLED)
   expect(top.items).toHaveLength(indicators.length)
   indicators.forEach((row, i) => {
-    expect(top.items[i], `items[${i}] (${row.name})`).toMatchObject({
-      id: ID_HIDDEN,
-      name: NAME_LOCKED,
-      signal: SELECT,
-    })
+    expect(top.items[i], `items[${i}] (${row.name})`).toMatchObject(expectedUi(row))
     if (row.children) {
       const childUi = top.items[i].children
       expect(childUi['ui:options']).toEqual(DISABLED)
       expect(childUi.items).toHaveLength(row.children.length)
-      childUi.items.forEach((c) =>
-        expect(c).toMatchObject({ id: ID_HIDDEN, name: NAME_LOCKED, signal: SELECT })
-      )
+      childUi.items.forEach((c, j) => expect(c).toMatchObject(expectedUi(row.children[j])))
     } else {
       expect(top.items[i].children).toBeUndefined()
     }
