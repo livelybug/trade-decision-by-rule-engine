@@ -7,9 +7,9 @@
 
 spike 挂载后，「交易信号录入」表单开箱即渲染。
 
-* 输入：indicator.yaml 为指标清单（顶级与子指标，各含 name、type）；signal-type.yaml 定义各 type（1–4）允许的中文信号集合
-* schema.json：每个指标独立一份结构，signal 的选项精确等于该指标 type 允许的中文信号集合（如 type 4 仅 NA/等待）；id、name 由脚本固定
-* uiSchema.json：id 不显示；name 禁用不可编辑；name、signal 只显示值不显示字段名；signal 用下拉选择；指标列表不可增删、不可排序
+* 输入：indicator.yaml 为指标清单（顶级与子指标，各含 name、type）；signal-type.yaml 定义各 type（1–6）允许的中文信号集合
+* schema.json：每个指标独立一份结构，signal 的选项精确等于该指标 type 允许的中文信号集合（如 type 5 仅 NA/等待）；id、name 由脚本固定；type 1（整合型，信号集为空、由子指标共同决定）不生成 signal，不接受用户输入
+* uiSchema.json：id 不显示；name 禁用不可编辑；name、signal 只显示值不显示字段名；signal 用下拉选择（type 1 整合型无 signal、无下拉）；指标列表不可增删、不可排序
 * formData.json：指标的值全部落在其中，覆盖全部顶级及子指标；id 全树连续编号从 0 起（子指标续同一计数），name 取自 indicator.yaml；不含 signal 键，即初值为空、未填写
 * 中文值直接作为选项，不做中英映射
 * 生成幂等，重复运行产物不变
