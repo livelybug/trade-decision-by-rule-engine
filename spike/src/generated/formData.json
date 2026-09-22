@@ -19,7 +19,6 @@
     {
       "id": 4,
       "name": "S&R(支撑阻力)",
-      "note": "由下方两个子指标共同决定",
       "children": [
         {
           "id": 5,
@@ -37,14 +36,18 @@
     },
     {
       "id": 8,
-      "name": "MAs of TF of one level higher flatten or oscillate no trade"
+      "name": "HTF(+1) MAs flatten or oscillate no trade"
     },
     {
       "id": 9,
-      "name": "Expected price movement for TP and SL",
+      "name": "Forecast",
       "children": [
         {
           "id": 10,
+          "name": "Expected price movement"
+        },
+        {
+          "id": 11,
           "name": "SL too small"
         }
       ]

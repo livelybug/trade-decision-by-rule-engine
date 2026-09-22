@@ -102,18 +102,6 @@
               "type": "string",
               "const": "S&R(支撑阻力)"
             },
-            "signal": {
-              "type": "string",
-              "enum": [
-                "不能空",
-                "不能多",
-                "NA",
-                "等待"
-              ]
-            },
-            "note": {
-              "type": "string"
-            },
             "children": {
               "type": "array",
               "items": [
@@ -194,7 +182,7 @@
             },
             "name": {
               "type": "string",
-              "const": "MAs of TF of one level higher flatten or oscillate no trade"
+              "const": "HTF(+1) MAs flatten or oscillate no trade"
             },
             "signal": {
               "type": "string",
@@ -214,14 +202,7 @@
             },
             "name": {
               "type": "string",
-              "const": "Expected price movement for TP and SL"
-            },
-            "signal": {
-              "type": "string",
-              "enum": [
-                "NA",
-                "等待"
-              ]
+              "const": "Forecast"
             },
             "children": {
               "type": "array",
@@ -235,13 +216,33 @@
                     },
                     "name": {
                       "type": "string",
+                      "const": "Expected price movement"
+                    },
+                    "signal": {
+                      "type": "string",
+                      "enum": [
+                        "NA",
+                        "未就绪"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "const": 11
+                    },
+                    "name": {
+                      "type": "string",
                       "const": "SL too small"
                     },
                     "signal": {
                       "type": "string",
                       "enum": [
                         "NA",
-                        "等待"
+                        "未就绪"
                       ]
                     }
                   }
