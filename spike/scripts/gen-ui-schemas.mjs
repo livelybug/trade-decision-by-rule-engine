@@ -80,7 +80,38 @@ function indicatorFormData(row) {
   return data
 }
 
+// Fail closed on unknown source keys (issue #8): a new or typo'd YAML field
+// stops the run naming the row and the key, instead of silently generating
+// a form without that field. Same style as the "unknown signal type" error.
+const INDICATOR_KEYS = new Set(['name', 'type', 'note', 'children'])
+// description is a known ignore: source documents each type but generation
+// does not consume it.
+const SIGNAL_TYPE_KEYS = new Set(['type', 'signals', 'description'])
+
+function checkIndicatorKeys(rows) {
+  for (const row of rows) {
+    for (const key of Object.keys(row)) {
+      if (!INDICATOR_KEYS.has(key)) {
+        throw new Error(`unknown key ${key} for indicator "${row.name}"`)
+      }
+    }
+    if (row.children) checkIndicatorKeys(row.children)
+  }
+}
+
+function checkSignalTypeKeys(entries) {
+  for (const entry of entries) {
+    for (const key of Object.keys(entry)) {
+      if (!SIGNAL_TYPE_KEYS.has(key)) {
+        throw new Error(`unknown key ${key} for signal type ${entry.type}`)
+      }
+    }
+  }
+}
+
 export function buildArtifacts(indicators, signalTypes) {
+  checkIndicatorKeys(indicators)
+  checkSignalTypeKeys(signalTypes)
   const signalsByType = new Map(signalTypes.map((t) => [t.type, t.signals]))
   const rows = withIds(indicators)
   return {

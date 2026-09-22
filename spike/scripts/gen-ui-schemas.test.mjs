@@ -170,3 +170,30 @@ test('dataset C: single minimal indicator', () => {
   expect(schema.properties.indicators.items[0].properties.signal.enum).toEqual(['NA', '等待'])
   expect(formData.indicators).toEqual([{ id: 0, name: '量能过滤' }])
 })
+
+// Issue #8: source rows are closed structs — an unknown key fails the run
+// naming the row and the key, instead of silently generating a form
+// without that field.
+const indicatorsD = [{ name: '加权均线', type: 2, weight: 3 }]
+
+test('dataset D: unknown indicator key fails with row name and key', () => {
+  expect(() => buildArtifacts(indicatorsD, signalTypesB)).toThrow(
+    'unknown key weight for indicator "加权均线"'
+  )
+})
+
+test('dataset D: child rows are validated too', () => {
+  const withChild = [
+    { name: '形态组合', type: 1, children: [{ name: '子形态', type: 4, window: 5 }] },
+  ]
+  expect(() => buildArtifacts(withChild, signalTypesB)).toThrow(
+    'unknown key window for indicator "子形态"'
+  )
+})
+
+test('dataset E: unknown signal-type key fails with type and key', () => {
+  const badTypes = [{ type: 2, signals: ['多'], description: 'known ignore', unit: '%' }]
+  expect(() => buildArtifacts(indicatorsB, badTypes)).toThrow(
+    'unknown key unit for signal type 2'
+  )
+})
