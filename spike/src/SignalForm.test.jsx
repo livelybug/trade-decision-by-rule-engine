@@ -57,9 +57,7 @@ test('name/signal keys hidden: no label elements render, only values', () => {
   expect(fs.querySelectorAll('label')).toHaveLength(0)
 })
 
-test('lists locked: no add/remove/order buttons, only submit', () => {
+test('lists locked: no add/remove/order/submit buttons render', () => {
   render(<SignalForm />)
-  const buttons = screen.getAllByRole('button')
-  expect(buttons).toHaveLength(1)
-  expect(buttons[0].textContent).toBe('Submit')
+  expect(screen.queryAllByRole('button')).toHaveLength(0)
 })
