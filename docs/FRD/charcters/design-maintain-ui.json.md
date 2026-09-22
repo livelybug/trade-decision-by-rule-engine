@@ -12,4 +12,5 @@ spike 挂载后，「交易信号录入」表单开箱即渲染。
 * uiSchema.json：id 不显示；name 禁用不可编辑；name、signal 只显示值不显示字段名；signal 用下拉选择（type 1 整合型无 signal、无下拉）；指标列表不可增删、不可排序
 * formData.json：指标的值全部落在其中，覆盖全部顶级及子指标；id 全树连续编号从 0 起（子指标续同一计数），name 取自 indicator.yaml；不含 signal 键，即初值为空、未填写
 * 中文值直接作为选项，不做中英映射
+* 源数据键严格校验（fail closed）：indicator.yaml 行仅接受 name/type/note/children，signal-type.yaml 条目仅接受 type/signals/description（description 为已知忽略项，不参与生成）；出现其余键时生成立即失败，错误指明行名（或 type）与键名，不静默生成缺失该字段的表单
 * 生成幂等，重复运行产物不变
