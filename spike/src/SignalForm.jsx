@@ -17,7 +17,10 @@ export function SignalForm({ value, onChange }) {
       uiSchema={uiSchema}
       formData={formData}
       validator={validator}
-      onChange={({ formData: next }) => setFormData(next)}
+      onChange={({ formData: next }) => {
+        console.debug('formData', next)
+        setFormData(next)
+      }}
     >
       {/* Empty children (a truthy fragment) suppress RJSF's default submit button. */}
       <></>
