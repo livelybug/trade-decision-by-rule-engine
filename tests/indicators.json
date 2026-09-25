@@ -1,0 +1,32 @@
+{
+  "signalKinds": ["long", "short", "wait"],
+  "indicators": [
+    {
+      "name": "boll", "default": "wait",
+      "derive": [
+        { "signal": "long",  "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "short", "operator": "greaterThanInclusive", "value": 2 }
+      ]
+    },
+    {
+      "name": "vol", "default": "wait",
+      "derive": [
+        { "signal": "long",  "operator": "equal", "value": 2 },
+        { "signal": "short", "operator": "equal", "value": 2 }
+      ]
+    }
+  ],
+  "top": {
+    "default": "wait",
+    "decide": [
+      { "signal": "long",  "when": [
+        { "signal": "long",  "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "short", "operator": "equal", "value": 0 }
+      ]},
+      { "signal": "short", "when": [
+        { "signal": "short", "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "long",  "operator": "equal", "value": 0 }
+      ]}
+    ]
+  }
+}
