@@ -1,4 +1,4 @@
-下面是**单文件可跑通的完整版本**（config 可原样拆成 `indicators.json`），`npm i json-rules-engine` 后 `node trade.js` 即可运行。
+下面是**单文件可跑通的完整版本**（即 `tests/trade.js`），`npm i json-rules-engine` 后 `node trade.js` 即可运行。演进版（规则外置 + CLI）见文末「演进记录」。
 输入：
 ```json
 const userInput = {
@@ -154,7 +154,7 @@ async function main() {
   registerTallyFact(engine)
   registerSuccessHandler(engine)
   buildRules(engine, config)
-  const { events, almanac } = await engine.run(userInput)
+  const { events, almanac } = await engine.run({userInput})
   // 扁平化：每个一级指标一个值
   const flat = {}
   for (const ind of config.indicators) {
@@ -189,3 +189,11 @@ main()
 }
 ```
 正好命中你的规则 1（信号冲突 → 不交易）。**自测方法**：把 `rsi` 改成 `'long'`，顶层 tally 变为 `{long:4, short:0, wait:0}`，输出即变 `overall: "long"`。
+
+## 演进记录（已在 tests/ 落地并验证）
+
+- **bug 修复**：`engine.run(facts)` 按参数顶层 key 注册 fact（`run({ userId: 1 })` → fact `userId`），故必须写 `engine.run({ userInput })`；原来的 `engine.run(userInput)` 会抛 `Undefined fact: userInput`。
+- **规则外置（reduced `indicators.json`）**：规则文件只保留聚合指标（`name`/`default`/`derive`）与 `top.default`/`top.decide`/`signalKinds`；直输指标、`type`/`path`、`top.sources` 由 input 展开派生——input 有而规则文件无 → `direct`，规则文件中列出 → `aggregate`。
+- **CLI**：`node trade-fixed.js [input.json] [rules.json]`，两个参数均可省略。
+- **调试**：每次运行把展开后的完整规则对象写入 `rules-expanded.json`（已 gitignore）。
+- 运行与验证用例见 `tests/README.md`。
