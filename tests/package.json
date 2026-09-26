@@ -2,7 +2,7 @@
   "name": "tests",
   "private": true,
   "scripts": {
-    "verify": "node rule-verify/trade.js"
+    "verify": "node rule-verify/trade-fixed.js"
   },
   "dependencies": {
     "json-rules-engine": "^7.3.1"

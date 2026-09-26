@@ -21,7 +21,7 @@ const userInput = {
 ```js
 // trade.js
 const { Engine } = require('json-rules-engine')
-// ═════════ 1. 策略配置（可整体移入 indicators.json）═════════
+// ═════════ 1. 策略配置（可整体移入 rules.json）═════════
 const config = {
   signalKinds: ['long', 'short', 'wait'],   // 已知信号种类：tally 先置零用
   indicators: [
@@ -192,8 +192,7 @@ main()
 
 ## 演进记录（已在 tests/ 落地并验证）
 
-- **bug 修复**：`engine.run(facts)` 按参数顶层 key 注册 fact（`run({ userId: 1 })` → fact `userId`），故必须写 `engine.run({ userInput })`；原来的 `engine.run(userInput)` 会抛 `Undefined fact: userInput`。
-- **规则外置（reduced `indicators.json`）**：规则文件只保留聚合指标（`name`/`default`/`derive`）与 `top.default`/`top.decide`/`signalKinds`；直输指标、`type`/`path`、`top.sources` 由 input 展开派生——input 有而规则文件无 → `direct`，规则文件中列出 → `aggregate`。
+- **规则外置（reduced `rules.json`）**：规则文件只保留聚合指标（`name`/`default`/`derive`）与 `top.default`/`top.decide`/`signalKinds`；直输指标、`type`/`path`、`top.sources` 由 input 展开派生——input 有而规则文件无 → `direct`，规则文件中列出 → `aggregate`。
 - **CLI**：`node trade-fixed.js [input.json] [rules.json]`，两个参数均可省略。
 - **调试**：每次运行把展开后的完整规则对象写入 `rules-expanded.json`（已 gitignore）。
 - 运行与验证用例见 `tests/rule-verify/README.md`。

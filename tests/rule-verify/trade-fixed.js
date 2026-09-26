@@ -4,7 +4,7 @@
 //      name, so the fact must be named 'userInput', not 'signals'.
 //   2. TEST HOOK: optional argv[2] = path to input JSON (for verify.md's 自测方法);
 //      defaults to the exact input from verify.md.
-//   3. CONFIG: indicators.json is a REDUCED rule file (aggregates only); direct
+//   3. CONFIG: rules.json is a REDUCED rule file (aggregates only); direct
 //      indicators, type/path and top.sources are expanded from the input. Optional
 //      argv[3] = path to a different rules JSON file. The expanded config is dumped
 //      to rules-expanded.json for debug.
@@ -123,7 +123,7 @@ async function main() {
           },
         },
       }
-  const reduced = JSON.parse(fs.readFileSync(process.argv[3] || `${__dirname}/indicators.json`, 'utf8'))
+  const reduced = JSON.parse(fs.readFileSync(process.argv[3] || `${__dirname}/rules.json`, 'utf8'))
   const config = expandRules(reduced, userInput)
   fs.writeFileSync(`${__dirname}/rules-expanded.json`, JSON.stringify(config, null, 2))  // debug
 

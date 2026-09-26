@@ -12,10 +12,10 @@ cd rule-verify       # scripts resolve node_modules from the parent tests/
 
 node trade-fixed.js [input.json] [rules.json]   # both arguments optional
 
-node trade-fixed.js                                  # default input + default rules (indicators.json)
+node trade-fixed.js                                  # default input + default rules (rules.json)
 node trade-fixed.js input-rsi-long.json
 node trade-fixed.js input-timing-probe.json
-node trade-fixed.js input-rsi-long.json my-rules.json   # rules file as 2nd arg
+node trade-fixed.js input-rsi-long.json rules.json   # rules file as 2nd arg
 ```
 
 ## Expected outputs
@@ -66,7 +66,7 @@ priority-1 top rules see those facts when tallying (top tally `{long: 2, short: 
 
 ## Changing the rules
 
-[`indicators.json`](./indicators.json) is a **reduced** rule file — it holds only what
+[`rules.json`](./rules.json) is a **reduced** rule file — it holds only what
 cannot be inferred from the input:
 
 - `indicators[]` — aggregate indicators only: `name`, `default`, and `derive[]` vote
@@ -90,10 +90,10 @@ vote. An aggregate listed in the rules but missing from the input degrades to it
 
 Edit the JSON and rerun — no code change needed. Or keep several rule sets side by side
 and pick one per run by passing it as the second argument (paths are resolved relative to
-the current directory; the default `indicators.json` lives next to the script):
+the current directory; the default `rules.json` lives next to the script):
 
 ```bash
-node trade-fixed.js input-rsi-long.json my-rules.json
+node trade-fixed.js input-rsi-long.json rules.json
 ```
 
 ## Writing your own inputs
