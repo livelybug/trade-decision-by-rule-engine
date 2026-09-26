@@ -1,4 +1,4 @@
-下面是**单文件可跑通的完整版本**（即 `tests/trade.js`），`npm i json-rules-engine` 后 `node trade.js` 即可运行。演进版（规则外置 + CLI）见文末「演进记录」。
+下面是**单文件可跑通的完整版本**（即 `tests/rule-verify/trade.js`），`npm i json-rules-engine` 后 `node trade.js` 即可运行。演进版（规则外置 + CLI）见文末「演进记录」。
 输入：
 ```json
 const userInput = {
@@ -196,4 +196,4 @@ main()
 - **规则外置（reduced `indicators.json`）**：规则文件只保留聚合指标（`name`/`default`/`derive`）与 `top.default`/`top.decide`/`signalKinds`；直输指标、`type`/`path`、`top.sources` 由 input 展开派生——input 有而规则文件无 → `direct`，规则文件中列出 → `aggregate`。
 - **CLI**：`node trade-fixed.js [input.json] [rules.json]`，两个参数均可省略。
 - **调试**：每次运行把展开后的完整规则对象写入 `rules-expanded.json`（已 gitignore）。
-- 运行与验证用例见 `tests/README.md`。
+- 运行与验证用例见 `tests/rule-verify/README.md`。

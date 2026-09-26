@@ -7,7 +7,8 @@ Runnable verification of a json-rules-engine trade decision script in
 
 ```bash
 cd tests
-npm install          # installs json-rules-engine
+npm install          # installs json-rules-engine (npm files stay at tests/ level)
+cd rule-verify       # scripts resolve node_modules from the parent tests/
 
 node trade-fixed.js [input.json] [rules.json]   # both arguments optional
 
