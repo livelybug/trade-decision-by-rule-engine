@@ -146,4 +146,4 @@ vite.config.ts.timestamp-*
 .vite/
 
 # Generated rule expansion debug dump (tests)
-tests/rules-expanded.json
+tests/rule-verify/rules-expanded.json
