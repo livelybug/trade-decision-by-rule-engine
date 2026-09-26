@@ -71,6 +71,10 @@ cannot be inferred from the input:
 
 - `indicators[]` — aggregate indicators only: `name`, `default`, and `derive[]` vote
   thresholds (`type` and `path` are filled in automatically)
+- `priority` (on each aggregate indicator) and `top.priority` — each rule group's
+  evaluation priority; every aggregate's `priority` must be higher than `top.priority`,
+  otherwise the top tally runs before that aggregate's derived fact exists and it falls
+  back to its `default`
 - `top.decide[]` — the final decision rules over all top-level signals
 - `top.default` — `overall` value when no decide rule matches
 - `signalKinds` — all known signal values (tallies are zero-initialized with these)

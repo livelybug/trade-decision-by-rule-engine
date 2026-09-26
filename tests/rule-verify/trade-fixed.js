@@ -69,14 +69,14 @@ function registerSuccessHandler(engine) {
 }
 // ═════════ 4. 装载器：配置 → 规则（一次性，通用）═════════
 function buildRules(engine, cfg) {
-  // 第 1 层：聚合指标派生规则（priority 100，先跑）
+  // 第 1 层：聚合指标派生规则（priority = ind.priority，先跑）
   for (const ind of cfg.indicators) {
     if (ind.type !== 'aggregate') continue
     const sources = [{ path: ind.path, group: true }]  // 同一引用 → 同组条件共享缓存
     for (const d of ind.derive) {
       engine.addRule({
         name: `${ind.name}-derive-${d.signal}`,
-        priority: 100,
+        priority: ind.priority,
         conditions: { all: [{
           fact: 'signal-tally',
           params: { sources, all: cfg.signalKinds },
@@ -88,11 +88,11 @@ function buildRules(engine, cfg) {
       })
     }
   }
-  // 第 2 层：顶层决策规则（priority 1，后跑）
+  // 第 2 层：顶层决策规则（priority = top.priority，后跑）
   for (const dec of cfg.top.decide) {
     engine.addRule({
       name: `top-${dec.signal}`,
-      priority: 1,
+      priority: cfg.top.priority,
       conditions: { all: dec.when.map(w => ({
         fact: 'signal-tally',
         params: { sources: cfg.top.sources, all: cfg.signalKinds },

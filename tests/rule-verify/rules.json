@@ -2,14 +2,14 @@
   "signalKinds": ["long", "short", "wait"],
   "indicators": [
     {
-      "name": "boll", "default": "wait",
+      "name": "boll", "priority": 100, "default": "wait",
       "derive": [
         { "signal": "long",  "operator": "greaterThanInclusive", "value": 2 },
         { "signal": "short", "operator": "greaterThanInclusive", "value": 2 }
       ]
     },
     {
-      "name": "vol", "default": "wait",
+      "name": "vol", "priority": 100, "default": "wait",
       "derive": [
         { "signal": "long",  "operator": "equal", "value": 2 },
         { "signal": "short", "operator": "equal", "value": 2 }
@@ -17,6 +17,7 @@
     }
   ],
   "top": {
+    "priority": 1,
     "default": "wait",
     "decide": [
       { "signal": "long",  "when": [
