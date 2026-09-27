@@ -1,0 +1,17 @@
+{
+  "signals": {
+    "macd": { "signal": "long" },
+    "rsi":  { "signal": "long" },
+    "mom": {
+      "mid": { "signal": "long" },
+      "trend": {
+        "ema": { "signal": "long" },
+        "sma": { "signal": "long" }
+      },
+      "momentum": {
+        "roc":  { "signal": "long" },
+        "kama": { "signal": "wait" }
+      }
+    }
+  }
+}

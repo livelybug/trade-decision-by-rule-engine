@@ -1,0 +1,42 @@
+{
+  "signalKinds": ["long", "short", "wait"],
+  "indicators": [
+    {
+      "name": "mom", "default": "wait",
+      "indicators": [
+        {
+          "name": "trend", "default": "wait",
+          "derive": [
+            { "signal": "long",  "operator": "equal", "value": 2 },
+            { "signal": "short", "operator": "equal", "value": 2 }
+          ]
+        },
+        {
+          "name": "momentum", "default": "wait",
+          "derive": [
+            { "signal": "long",  "operator": "equal", "value": 2 },
+            { "signal": "short", "operator": "equal", "value": 2 }
+          ]
+        }
+      ],
+      "derive": [
+        { "signal": "long",  "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "short", "operator": "greaterThanInclusive", "value": 2 }
+      ]
+    }
+  ],
+  "top": {
+    "priority": 1,
+    "default": "wait",
+    "decide": [
+      { "signal": "long",  "when": [
+        { "signal": "long",  "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "short", "operator": "equal", "value": 0 }
+      ]},
+      { "signal": "short", "when": [
+        { "signal": "short", "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "long",  "operator": "equal", "value": 0 }
+      ]}
+    ]
+  }
+}

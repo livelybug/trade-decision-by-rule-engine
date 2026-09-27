@@ -1,0 +1,12 @@
+{
+  "signals": {
+    "macd": { "signal": "long" },
+    "rsi":  { "signal": "short" },
+    "boll": {
+      "mid":   { "signal": "long" },
+      "speed": { "fast": { "signal": "long" }, "slow": { "signal": "long" } },
+      "range": { "high": { "signal": "long" }, "low":  { "signal": "wait" } }
+    },
+    "vol": { "obv": { "signal": "long" }, "vr": { "signal": "long" } }
+  }
+}

@@ -1,8 +1,10 @@
 # rule-verify — trade decisions via json-rules-engine
 
 A runnable rule-driven trade decision: indicators vote (`long`/`short`/`wait`),
-aggregate indicators derive their vote from sub-indicator tallies, and top-level
-decide rules tally every indicator into one `overall` action.
+aggregate indicators derive their vote from sub-indicator tallies, aggregates
+nest to any depth (a sub-aggregate casts exactly one derived vote in its
+parent), and top-level decide rules tally every top-level indicator into one
+`overall` action.
 
 ## Setup & run
 
@@ -17,6 +19,14 @@ node trade-fixed.js                                  # default input + default r
 node trade-fixed.js input-rsi-long.json
 node trade-fixed.js input-timing-probe.json
 node trade-fixed.js input-rsi-long.json rules.json   # rules file as 2nd arg
+
+node trade-fixed.js input-nested.json rules-nested.json                  # any-depth nesting
+node trade-fixed.js input-nested-timing-probe.json rules-nested.json
+node trade-fixed.js input-nested-missing.json rules-nested.json
+node trade-fixed.js "" rules-nested.json             # empty 1st arg → built-in input
+
+node trade-fixed.js sample_config/3/input.json sample_config/3/rules.json  # 3-level sample
+node trade-fixed.js sample_config/4/input.json sample_config/4/rules.json  # 4-level sample
 ```
 
 ## Expected outputs
@@ -59,12 +69,132 @@ doesn't block):
 }
 ```
 
-Case 3 specifically verifies the two-layer design: priority-100 derive rules write
+Case 3 specifically verifies the layered design: priority-100 derive rules write
 `boll-signal`/`vol-signal` back to the almanac via the `success` handler, and the
 priority-1 top rules see those facts when tallying (top tally `{long: 2, short: 0, wait: 2}`
 → `overall: long`). If the layers raced, both would fall back to `wait` and
-`overall` would be `wait`. json-rules-engine evaluates rules in priority order
-(highest first), so this ordering is guaranteed by the API.
+`overall` would be `wait`. json-rules-engine evaluates priority buckets highest
+first, each bucket fully completing before the next starts, so this ordering is
+guaranteed by the API.
+
+**4. `input-nested.json` + `rules-nested.json`** (three levels: `boll` →
+`speed{fast,slow}` + `range{high,low}` plus one direct leaf `mid`. `speed` = 2-of-2
+long; `range` = 1 long / 1 wait → no consensus → `wait`; `boll` tallies its direct
+leaf + one vote from each child = `{long: 2, wait: 1}` → long. `rsi = short`
+conflicts, so `overall: wait`):
+
+```json
+{
+  "macd": "long",
+  "rsi": "short",
+  "boll": {
+    "signal": "long",
+    "speed": "long",
+    "range": "wait"
+  },
+  "vol": "long",
+  "overall": "wait"
+}
+```
+
+**5. `input-nested-timing-probe.json` + `rules-nested.json`** (depth version of the
+timing probe: `macd`/`rsi` and `boll`'s direct leaf are `wait`, so `boll` only
+reaches `long: 2` if both child votes — `speed`, `range` — were already derived.
+That is exactly the depth-200 bucket completing before `boll`'s depth-100 tally):
+
+```json
+{
+  "macd": "wait",
+  "rsi": "wait",
+  "boll": {
+    "signal": "long",
+    "speed": "long",
+    "range": "long"
+  },
+  "vol": "long",
+  "overall": "long"
+}
+```
+
+If the depth ordering broke, the child refs would fall back to `wait`,
+`boll`'s tally would be `{wait: 3}`, and `boll`/`overall` would both be `wait`.
+
+**6. `input-nested-missing.json` + `rules-nested.json`** (the rules list `range`
+under `boll` but the input omits it: the node is kept, its tally is all zeros, no
+derive rule fires, and it degrades to its `default` — both as `boll`'s vote and in
+the output):
+
+```json
+{
+  "macd": "long",
+  "rsi": "long",
+  "boll": {
+    "signal": "long",
+    "speed": "long",
+    "range": "wait"
+  },
+  "vol": "long",
+  "overall": "long"
+}
+```
+
+**7. Built-in default input + `rules-nested.json`** (`boll`'s input has no
+`speed`/`range`, so both degrade to `wait` votes, while the unnamed leaves
+`upper`/`mid`/`lower` still count individually: boll tally `{long: 2, wait: 3}`
+→ long):
+
+```json
+{
+  "macd": "long",
+  "rsi": "short",
+  "boll": {
+    "signal": "long",
+    "speed": "wait",
+    "range": "wait"
+  },
+  "vol": "long",
+  "overall": "wait"
+}
+```
+
+**8. `sample_config/3/`** (three-level sample: `mom` → `trend{ema,sma}` +
+`momentum{roc,kama}` plus a direct leaf `mid`. `trend` = 2-of-2 → long;
+`momentum` reaches no consensus → degrades to `wait`; `mom` tallies
+`{long: 2, wait: 1}` → long; top tally `{long: 3}` → overall long):
+
+```json
+{
+  "macd": "long",
+  "rsi": "long",
+  "mom": {
+    "signal": "long",
+    "trend": "long",
+    "momentum": "wait"
+  },
+  "overall": "long"
+}
+```
+
+**9. `sample_config/4/`** (four-level sample: `boll` → `speed` →
+`band{upper,lower}` — three nested aggregate levels at priorities 100/200/300 —
+plus flat `vol`. `band`'s derived vote flows up two levels: `speed` = leaf `avg`
++ `band`'s vote → long; `boll` = leaf `mid` (wait) + `speed`'s vote =
+`{long: 1, wait: 1}` → no threshold fires → degrades to `wait`):
+
+```json
+{
+  "macd": "long",
+  "boll": {
+    "signal": "wait",
+    "speed": {
+      "signal": "long",
+      "band": "long"
+    }
+  },
+  "vol": "long",
+  "overall": "long"
+}
+```
 
 ## How it works
 
@@ -73,51 +203,64 @@ The code has five sections; a run is this pipeline:
 
 ```
 input signals ──┬─► 1. expandRules ─► 2+3. facts & handlers ─► 4. buildRules ─► 5. run + output
-rules.json ──────┘      (merged config,     (vote counting +       (two rule layers,   (flat result)
-                          dumped to           write-back)             priorities from
-                          rules-expanded.json)                         rules.json)
+rules.json ──────┘      (node table,          (vote counting +       (derive rule per     (nested mirror)
+                          dumped to            write-back)             node + top rules)
+                          rules-expanded.json)
 ```
 
-**1. `expandRules()`** merges the reduced rules with the input: every top-level key
-under `signals` not listed in `indicators[]` becomes a `direct` indicator
-(path `$.signals.<name>.signal`); listed ones become `aggregate` indicators
-(path `$.signals.<name>`). `top.sources` is rebuilt from the result. The merged
-config is dumped to `rules-expanded.json` so you can inspect exactly what ran.
+**1. `expandRules()`** co-walks the reduced rules and the input recursively into a
+flat node table: every top-level key under `signals` not listed in `indicators[]`
+becomes a `direct` indicator (path `$.signals.<name>.signal`); each listed one
+becomes an `aggregate` node (path `$.signals.<name>`), and nested `indicators[]`
+entries become deeper nodes. Each aggregate node's `sources` classify its input
+children: direct leaves (one path each), unnamed subgroups (`group: true`, whole
+subtree flattened), and named sub-aggregates (an `{indicator, default}` ref that
+will read the child's derived vote — exactly one vote per child). A node with no
+named sub-aggregates keeps whole-subtree flattening. `top.sources` is rebuilt from
+the top-level result. The node table is dumped to `rules-expanded.json` so you can
+inspect exactly what ran.
 
 **2. The `signal-tally` fact** does all vote counting. Conditions invoke it with
 `params.sources` and `params.all` (= `signalKinds`); it resolves each source and
 returns a tally object like `{ long: 2, short: 0, wait: 1 }`:
 
 - a `path` source is read from `userInput`; with `group: true` the whole sub-indicator
-  subtree is flattened into individual votes (`flattenSignals` recurses to any depth)
+  subtree is flattened into individual votes (`flattenSignals` recurses to any depth);
+  this is how unnamed subgroups and child-less aggregates count
 - an `indicator` source reads the derived `<indicator>-signal` fact; if none exists
-  (no derive rule fired), it falls back to `'wait'`
+  (no derive rule fired), it falls back to the source's `default` (auto-completed
+  from the child's own `default`, `'wait'` if unset)
 
 Tallies are zero-initialized over `signalKinds` and still count unknown signal
 values. With `{ cache: true }`, identical `params` compute once per run — the
 long/short derive rules of one indicator share a single tally.
 
 **3. The `success` handler** writes each fired `derived` event back into the almanac
-as `<indicator>-signal`. This is how layer-1 output becomes layer-2 input.
+as `<indicator>-signal`. This is how a deeper layer's derived vote becomes its
+parent's tally input.
 
-**4. `buildRules()`** registers two rule layers from the expanded config:
+**4. `buildRules()`** walks the node table once:
 
-- *derive rules* — one per aggregate indicator × per `derive[]` threshold; the
-  condition compares that signal's tally count against the operator/value; priority
-  comes from the indicator's own `priority`
+- *derive rules* — for every aggregate node (any depth) × per `derive[]`
+  threshold; the condition compares that signal's tally count against the
+  operator/value; priority comes from the node's `priority`
 - *top rules* — one per `top.decide[]` entry; conditions run over the top-level
   tally; priority comes from `top.priority`
 
-Because the engine evaluates highest-priority first, every derive rule completes
-(and its fact is written back) before the top rules tally. The only ordering
-invariant: each aggregate's `priority` > `top.priority`.
+Because the engine evaluates priority buckets highest first (each bucket fully
+completing before the next starts), deeper nodes derive before their parents
+tally, and parents before `top`. The ordering invariant — every parent→child
+edge needs `child.priority > parent.priority` — is validated at expansion time;
+a violation throws with both node names instead of silently degrading to `wait`.
 
 **5. `main()`** resolves the input (argv or the built-in default) and rules file
 (argv or `rules.json` next to the script), expands, runs
 `engine.run({ userInput })` — `run()` registers each top-level key of its argument
-as a fact, hence the braces — then flattens the result: aggregates read
-`<name>-signal` (falling back to their `default`), directs read their path, and
-`overall` is the fired `trade` event's action or `top.default`.
+as a fact, hence the braces — then renders a nested mirror of the rule tree:
+aggregates read `<name>-signal` (falling back to their `default`); an aggregate
+with named children renders `{signal, <child>: recursive}` instead of a scalar;
+directs read their path; and `overall` is the fired `trade` event's action or
+`top.default`.
 
 ## Changing the rules
 
@@ -125,11 +268,16 @@ as a fact, hence the braces — then flattens the result: aggregates read
 cannot be inferred from the input:
 
 - `indicators[]` — aggregate indicators only: `name`, `default`, and `derive[]` vote
-  thresholds (`type` and `path` are filled in automatically)
+  thresholds (`type` and `path` are filled in automatically). An entry may carry its
+  own nested `indicators[]` of the same shape, recursively — that is how
+  `rules-nested.json` makes `boll` count `speed` and `range` as sub-aggregates
 - `priority` (on each aggregate indicator) and `top.priority` — each rule group's
-  evaluation priority; every aggregate's `priority` must be higher than `top.priority`,
-  otherwise the top tally runs before that aggregate's derived fact exists and it falls
-  back to its `default`
+  evaluation priority. Optional: the default is `depth × 100` (top-level aggregates
+  100, their children 200, …) with `top.priority` defaulting to 1. Every
+  parent→child edge must satisfy `child.priority > parent.priority`; this is
+  validated at startup (a violation throws with both node names). Without it the
+  parent's tally would run before the child's derived fact exists and silently
+  fall back to its `default`
 - `top.decide[]` — the final decision rules over all top-level signals
 - `top.default` — `overall` value when no decide rule matches
 - `signalKinds` — all known signal values (tallies are zero-initialized with these)
@@ -138,14 +286,27 @@ At startup `trade-fixed.js` expands this into the full config:
 
 - every top-level key under `signals` that is **not** listed in `indicators[]` becomes
   a `direct` indicator (path `$.signals.<name>.signal`)
+- each aggregate node's `sources` classify its input children: direct leaf paths,
+  unnamed subgroups (`group: true`, flattened), and named sub-aggregate refs
+  (`{indicator, default}`); a child named in the rules but missing from the input
+  still casts its `default` vote, and a rule declaring children where the input has
+  a leaf throws
 - `top.sources` is rebuilt from the result (direct paths first, then aggregate
   references)
-- the expanded rule object is dumped to `rules-expanded.json` (gitignored) on every
+- indicator names must be globally unique and must not contain `.` (validated at
+  startup — duplicates would overwrite each other's facts, and a `.` would corrupt
+  the interpolated JSON path)
+- the expanded node table is dumped to `rules-expanded.json` (gitignored) on every
   run for debugging
 
 So adding a plain indicator to an input file needs no rule change — it just joins the
 vote. An aggregate listed in the rules but missing from the input degrades to its
 `default`.
+
+Keep each node's `derive[]` thresholds mutually exclusive (at most one fires per
+tally): rules in the same priority bucket evaluate in parallel, so two firing
+derives of one node would race writing the same fact. Likewise keep `top.decide[]`
+entries mutually exclusive — when several fire, the first event wins.
 
 Edit the JSON and rerun — no code change needed. Or keep several rule sets side by side
 and pick one per run by passing it as the second argument (paths are resolved relative to
@@ -172,6 +333,23 @@ Pass any JSON file with the same shape:
     "vol": {
       "obv": { "signal": "short" },
       "vr":  { "signal": "short" }
+    }
+  }
+}
+```
+
+Groups can nest arbitrarily deep. Combined with nested rules, inner groups become
+sub-aggregates: with `rules-nested.json`, `boll`'s `speed`/`range` each derive their
+own vote first, then cast exactly one vote each in `boll`'s tally (while the direct
+leaf `mid` counts individually):
+
+```json
+{
+  "signals": {
+    "boll": {
+      "mid":   { "signal": "long" },
+      "speed": { "fast": { "signal": "long" }, "slow": { "signal": "long" } },
+      "range": { "high": { "signal": "long" }, "low":  { "signal": "wait" } }
     }
   }
 }

@@ -1,36 +1,94 @@
 // trade-fixed.js — rule-driven trade decision on json-rules-engine:
 //   indicators vote (long/short/wait); aggregate indicators derive their vote
-//   from sub-indicator tallies; top-level decide rules tally all indicators
-//   into one `overall` action.
+//   from sub-indicator tallies; aggregates nest to any depth (a sub-aggregate
+//   casts exactly one derived vote in its parent); top-level decide rules
+//   tally all indicators into one `overall` action.
 //   Usage: node trade-fixed.js [input.json] [rules.json]   (both args optional)
 //   - argv[2]: input JSON (default: the built-in example input)
 //   - argv[3]: rules JSON (default: rules.json next to this script); rules.json
-//     is a REDUCED rule file (aggregates only) — direct indicators, type/path
-//     and top.sources are expanded from the input; the expanded config is
-//     dumped to rules-expanded.json for debug.
+//     is a REDUCED rule file (aggregates only, recursively nestable) — direct
+//     indicators, type/path and top.sources are expanded from the input; the
+//     expanded node table is dumped to rules-expanded.json for debug.
 //   NOTE: engine.run({ userInput }) — run() registers each top-level key of
 //   its argument as a fact, hence the braces.
 const fs = require('fs')
 const { Engine } = require('json-rules-engine')
-// ═════════ 1. 规则展开：reduced 规则文件（aggregate）+ input（direct）→ 完整配置 ═════════
-// reduced 文件只写聚合指标（name/default/derive）：
-//   - input 有而规则文件无 → direct（path = $.signals.<name>.signal）
-//   - 规则文件中列出 → aggregate（path = $.signals.<name>）
-// top.sources 也由此派生：direct path 在前，aggregate 引用在后
+// ═════════ 1. 规则展开：reduced 规则文件 + input 递归 co-walk → 节点表 ═════════
+// reduced 文件只写聚合指标（name/default/derive），可经 indicators[] 递归嵌套
+// 同形状子聚合。每个聚合节点的 sources 按输入子节点分三类混用：
+//   - 直属叶子 → {path: …<key>.signal}
+//   - 未列名子组 → {path: …<key>, group: true}（整子树展平）
+//   - 已列名子聚合 → {indicator, default}（派生票，各投一票；输入缺失仍投 default）
+// 无已列名子聚合的节点保持整树展平（与不嵌套时行为等价）。
+// priority 按深度自动分层 depth×100（条目可手动覆盖）：引擎按 priority 桶高→低
+// 串行求值，故每条 parent→child 边都要求 child.priority > parent.priority，
+// 违反即 throw（含节点名）；另校验名字全局唯一（fact key 会互相覆盖）与禁含
+// '.'（会插进 JSON path 被误解析）。
 function expandRules(reduced, userInput) {
-  const aggregates = reduced.indicators.map(ind => ({ type: 'aggregate', path: `$.signals.${ind.name}`, ...ind }))
+  const nodes = []
+  const seen = new Set()
+  const topPriority = reduced.top.priority ?? 1
+  const isLeaf = v => v && typeof v === 'object' && typeof v.signal === 'string'
+  const childInputs = node => node && typeof node === 'object' && !isLeaf(node) ? node : {}
+  function buildNode(rule, path, depth, inputNode) {
+    if (rule.name.includes('.')) throw new Error(`expandRules: indicator name "${rule.name}" must not contain '.'`)
+    if (seen.has(rule.name)) throw new Error(`expandRules: duplicate indicator name "${rule.name}"`)
+    seen.add(rule.name)
+    const priority = rule.priority ?? depth * 100
+    if (!Number.isInteger(priority) || priority < 1)
+      throw new Error(`expandRules: priority of "${rule.name}" must be an integer >= 1 (got ${priority})`)
+    const named = (rule.indicators || []).map(r => ({ ...r, default: r.default || 'wait' }))  // default 补全，引用处免回退
+    if (named.length && isLeaf(inputNode))
+      throw new Error(`expandRules: "${rule.name}" declares nested indicators but input at ${path} is a leaf`)
+    const inputs = childInputs(inputNode)
+    let sources
+    if (!named.length) {
+      sources = [{ path, group: true }]           // 整树展平
+    } else {
+      sources = []
+      for (const [k, v] of Object.entries(inputs)) {
+        const r = named.find(r => r.name === k)
+        if (r) {
+          if (isLeaf(v)) throw new Error(`expandRules: "${k}" is declared a sub-aggregate but input at ${path}.${k} is a leaf`)
+          sources.push({ indicator: k, default: r.default })
+        }
+        else if (isLeaf(v)) sources.push({ path: `${path}.${k}.signal` })
+        else sources.push({ path: `${path}.${k}`, group: true })
+      }
+      for (const r of named) if (!(r.name in inputs))
+        sources.push({ indicator: r.name, default: r.default })
+    }
+    const node = { name: rule.name, path, depth, type: 'aggregate', priority,
+      default: rule.default || 'wait', derive: rule.derive, sources, children: named.map(r => r.name) }
+    nodes.push(node)
+    for (const r of named) {
+      const child = buildNode(r, `${path}.${r.name}`, depth + 1, inputs[r.name])
+      if (child.priority <= priority)
+        throw new Error(`expandRules: priority of "${r.name}" (${child.priority}) must be greater than parent "${rule.name}" (${priority})`)
+    }
+    return node
+  }
+  const aggregates = reduced.indicators.map(ind => {
+    const node = buildNode(ind, `$.signals.${ind.name}`, 1, userInput.signals[ind.name])
+    if (node.priority <= topPriority)
+      throw new Error(`expandRules: priority of "${ind.name}" (${node.priority}) must be greater than top.priority (${topPriority})`)
+    return node
+  })
   const aggregateNames = new Set(reduced.indicators.map(ind => ind.name))
   const directs = Object.keys(userInput.signals)
     .filter(name => !aggregateNames.has(name))
     .map(name => ({ name, type: 'direct', path: `$.signals.${name}.signal` }))
   return {
-    ...reduced,
-    indicators: [...directs, ...aggregates],
+    signalKinds: reduced.signalKinds,
+    directs,
+    nodes,
     top: {
-      ...reduced.top,
+      priority: topPriority,
+      default: reduced.top.default,
+      decide: reduced.top.decide,
       sources: [
         ...directs.map(d => ({ path: d.path })),
-        ...aggregates.map(a => ({ indicator: a.name })),
+        ...aggregates.map(a => ({ indicator: a.name, default: a.default })),
       ],
     },
   }
@@ -69,28 +127,27 @@ function registerSuccessHandler(engine) {
     }
   })
 }
-// ═════════ 4. 装载器：配置 → 规则（一次性，通用）═════════
+// ═════════ 4. 装载器：节点表 → 规则（一次性，通用）═════════
 function buildRules(engine, cfg) {
-  // 第 1 层：聚合指标派生规则（priority = ind.priority，先跑）
-  for (const ind of cfg.indicators) {
-    if (ind.type !== 'aggregate') continue
-    const sources = [{ path: ind.path, group: true }]  // 同一引用 → 同组条件共享缓存
-    for (const d of ind.derive) {
+  // 聚合节点（任意深度）的派生规则：priority = 节点 priority，越深越先跑
+  for (const node of cfg.nodes) {
+    const sources = node.sources                  // 同一引用 → 同组条件共享缓存
+    for (const d of node.derive) {
       engine.addRule({
-        name: `${ind.name}-derive-${d.signal}`,
-        priority: ind.priority,
+        name: `${node.name}-derive-${d.signal}`,
+        priority: node.priority,
         conditions: { all: [{
           fact: 'signal-tally',
           params: { sources, all: cfg.signalKinds },
-          path: `$.${d.signal}`,                       // ★ 从 tally 对象取该信号计数
+          path: `$.${d.signal}`,                    // ★ 从 tally 对象取该信号计数
           operator: d.operator,
           value: d.value,
         }]},
-        event: { type: 'derived', params: { indicator: ind.name, signal: d.signal } },
+        event: { type: 'derived', params: { indicator: node.name, signal: d.signal } },
       })
     }
   }
-  // 第 2 层：顶层决策规则（priority = top.priority，后跑）
+  // 根（top）的决策规则：priority = top.priority，最后跑
   for (const dec of cfg.top.decide) {
     engine.addRule({
       name: `top-${dec.signal}`,
@@ -106,7 +163,7 @@ function buildRules(engine, cfg) {
     })
   }
 }
-// ═════════ 5. 运行 + 扁平化输出 ═══════
+// ═════════ 5. 运行 + 嵌套镜像输出 ═══════
 async function main() {
   const userInput = process.argv[2]
     ? JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
@@ -134,19 +191,24 @@ async function main() {
   registerSuccessHandler(engine)
   buildRules(engine, config)
   const { events, almanac } = await engine.run({ userInput })   // ← run() 按顶层 key 注册 fact，须带花括号
-  // 扁平化：每个一级指标一个值
-  const flat = {}
-  for (const ind of config.indicators) {
-    if (ind.type === 'aggregate') {
-      try { flat[ind.name] = await almanac.factValue(`${ind.name}-signal`) }
-      catch { flat[ind.name] = ind.default || 'wait' }   // 未派生 → 默认值
-    } else {
-      flat[ind.name] = await almanac.factValue('userInput', null, ind.path)
-    }
+  // 嵌套镜像：direct 仍是标量；聚合 → 无子节点标量，有子节点
+  // {signal: 票, <已列名子节点>: 递归}（未声明嵌套的配置输出与两层版逐字节相同）
+  const byName = new Map(config.nodes.map(n => [n.name, n]))
+  async function render(node) {
+    let signal
+    try { signal = await almanac.factValue(`${node.name}-signal`) }
+    catch { signal = node.default }              // 未派生 → 默认值（构造时已补全）
+    if (!node.children.length) return signal
+    const out = { signal }
+    for (const c of node.children) out[c] = await render(byName.get(c))
+    return out
   }
+  const tree = {}
+  for (const d of config.directs) tree[d.name] = await almanac.factValue('userInput', null, d.path)
+  for (const node of config.nodes) if (node.depth === 1) tree[node.name] = await render(node)
   const trade = events.find(e => e.type === 'trade')
-  flat.overall = trade ? trade.params.action : config.top.default
-  console.log(JSON.stringify(flat, null, 2))
-  return flat
+  tree.overall = trade ? trade.params.action : config.top.default
+  console.log(JSON.stringify(tree, null, 2))
+  return tree
 }
 main()
