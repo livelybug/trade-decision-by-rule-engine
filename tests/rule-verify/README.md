@@ -24,6 +24,9 @@ node trade-fixed.js input-nested.json rules-nested.json                  # any-d
 node trade-fixed.js input-nested-timing-probe.json rules-nested.json
 node trade-fixed.js input-nested-missing.json rules-nested.json
 node trade-fixed.js "" rules-nested.json             # empty 1st arg → built-in input
+
+node trade-fixed.js sample_config/3/input.json sample_config/3/rules.json  # 3-level sample
+node trade-fixed.js sample_config/4/input.json sample_config/4/rules.json  # 4-level sample
 ```
 
 ## Expected outputs
@@ -151,6 +154,45 @@ the output):
   },
   "vol": "long",
   "overall": "wait"
+}
+```
+
+**8. `sample_config/3/`** (three-level sample: `mom` → `trend{ema,sma}` +
+`momentum{roc,kama}` plus a direct leaf `mid`. `trend` = 2-of-2 → long;
+`momentum` reaches no consensus → degrades to `wait`; `mom` tallies
+`{long: 2, wait: 1}` → long; top tally `{long: 3}` → overall long):
+
+```json
+{
+  "macd": "long",
+  "rsi": "long",
+  "mom": {
+    "signal": "long",
+    "trend": "long",
+    "momentum": "wait"
+  },
+  "overall": "long"
+}
+```
+
+**9. `sample_config/4/`** (four-level sample: `boll` → `speed` →
+`band{upper,lower}` — three nested aggregate levels at priorities 100/200/300 —
+plus flat `vol`. `band`'s derived vote flows up two levels: `speed` = leaf `avg`
++ `band`'s vote → long; `boll` = leaf `mid` (wait) + `speed`'s vote =
+`{long: 1, wait: 1}` → no threshold fires → degrades to `wait`):
+
+```json
+{
+  "macd": "long",
+  "boll": {
+    "signal": "wait",
+    "speed": {
+      "signal": "long",
+      "band": "long"
+    }
+  },
+  "vol": "long",
+  "overall": "long"
 }
 ```
 
