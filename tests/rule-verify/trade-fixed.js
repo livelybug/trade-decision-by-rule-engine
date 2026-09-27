@@ -1,13 +1,15 @@
-// trade-fixed.js — identical to verify.md's trade.js except:
-//   1. FIX: engine.run({ userInput })  (was: engine.run(userInput))
-//      run() registers each top-level key of the argument as a fact of that key's
-//      name, so the fact must be named 'userInput', not 'signals'.
-//   2. TEST HOOK: optional argv[2] = path to input JSON (for verify.md's 自测方法);
-//      defaults to the exact input from verify.md.
-//   3. CONFIG: rules.json is a REDUCED rule file (aggregates only); direct
-//      indicators, type/path and top.sources are expanded from the input. Optional
-//      argv[3] = path to a different rules JSON file. The expanded config is dumped
-//      to rules-expanded.json for debug.
+// trade-fixed.js — rule-driven trade decision on json-rules-engine:
+//   indicators vote (long/short/wait); aggregate indicators derive their vote
+//   from sub-indicator tallies; top-level decide rules tally all indicators
+//   into one `overall` action.
+//   Usage: node trade-fixed.js [input.json] [rules.json]   (both args optional)
+//   - argv[2]: input JSON (default: the built-in example input)
+//   - argv[3]: rules JSON (default: rules.json next to this script); rules.json
+//     is a REDUCED rule file (aggregates only) — direct indicators, type/path
+//     and top.sources are expanded from the input; the expanded config is
+//     dumped to rules-expanded.json for debug.
+//   NOTE: engine.run({ userInput }) — run() registers each top-level key of
+//   its argument as a fact, hence the braces.
 const fs = require('fs')
 const { Engine } = require('json-rules-engine')
 // ═════════ 1. 规则展开：reduced 规则文件（aggregate）+ input（direct）→ 完整配置 ═════════
@@ -131,7 +133,7 @@ async function main() {
   registerTallyFact(engine)
   registerSuccessHandler(engine)
   buildRules(engine, config)
-  const { events, almanac } = await engine.run({ userInput })   // ← FIX
+  const { events, almanac } = await engine.run({ userInput })   // ← run() 按顶层 key 注册 fact，须带花括号
   // 扁平化：每个一级指标一个值
   const flat = {}
   for (const ind of config.indicators) {
