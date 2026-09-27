@@ -37,7 +37,7 @@ function expandRules(reduced, userInput) {
     const priority = rule.priority ?? depth * 100
     if (!Number.isInteger(priority) || priority < 1)
       throw new Error(`expandRules: priority of "${rule.name}" must be an integer >= 1 (got ${priority})`)
-    const named = rule.indicators || []
+    const named = (rule.indicators || []).map(r => ({ ...r, default: r.default || 'wait' }))  // default 补全，引用处免回退
     if (named.length && isLeaf(inputNode))
       throw new Error(`expandRules: "${rule.name}" declares nested indicators but input at ${path} is a leaf`)
     const inputs = childInputs(inputNode)
@@ -50,16 +50,16 @@ function expandRules(reduced, userInput) {
         const r = named.find(r => r.name === k)
         if (r) {
           if (isLeaf(v)) throw new Error(`expandRules: "${k}" is declared a sub-aggregate but input at ${path}.${k} is a leaf`)
-          sources.push({ indicator: k, default: r.default || 'wait' })
+          sources.push({ indicator: k, default: r.default })
         }
         else if (isLeaf(v)) sources.push({ path: `${path}.${k}.signal` })
         else sources.push({ path: `${path}.${k}`, group: true })
       }
       for (const r of named) if (!(r.name in inputs))
-        sources.push({ indicator: r.name, default: r.default || 'wait' })
+        sources.push({ indicator: r.name, default: r.default })
     }
     const node = { name: rule.name, path, depth, type: 'aggregate', priority,
-      default: rule.default, derive: rule.derive, sources, children: named.map(r => r.name) }
+      default: rule.default || 'wait', derive: rule.derive, sources, children: named.map(r => r.name) }
     nodes.push(node)
     for (const r of named) {
       const child = buildNode(r, `${path}.${r.name}`, depth + 1, inputs[r.name])
@@ -88,7 +88,7 @@ function expandRules(reduced, userInput) {
       decide: reduced.top.decide,
       sources: [
         ...directs.map(d => ({ path: d.path })),
-        ...aggregates.map(a => ({ indicator: a.name, default: a.default || 'wait' })),
+        ...aggregates.map(a => ({ indicator: a.name, default: a.default })),
       ],
     },
   }
@@ -197,7 +197,7 @@ async function main() {
   async function render(node) {
     let signal
     try { signal = await almanac.factValue(`${node.name}-signal`) }
-    catch { signal = node.default || 'wait' }     // 未派生 → 默认值
+    catch { signal = node.default }              // 未派生 → 默认值（构造时已补全）
     if (!node.children.length) return signal
     const out = { signal }
     for (const c of node.children) out[c] = await render(byName.get(c))

@@ -194,7 +194,8 @@ values. With `{ cache: true }`, identical `params` compute once per run — the
 long/short derive rules of one indicator share a single tally.
 
 **3. The `success` handler** writes each fired `derived` event back into the almanac
-as `<indicator>-signal`. This is how layer-1 output becomes layer-2 input.
+as `<indicator>-signal`. This is how a deeper layer's derived vote becomes its
+parent's tally input.
 
 **4. `buildRules()`** walks the node table once:
 
