@@ -1,0 +1,19 @@
+{
+  "signals": {
+    "macd": { "signal": "long" },
+    "boll": {
+      "mid": { "signal": "wait" },
+      "speed": {
+        "avg": { "signal": "long" },
+        "band": {
+          "upper": { "signal": "long" },
+          "lower": { "signal": "long" }
+        }
+      }
+    },
+    "vol": {
+      "obv": { "signal": "long" },
+      "vr":  { "signal": "long" }
+    }
+  }
+}
