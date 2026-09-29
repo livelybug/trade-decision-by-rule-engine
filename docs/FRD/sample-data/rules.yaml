@@ -1,0 +1,29 @@
+# 绑定：indicator.yaml 的 `rule: N` 字段（S&R→2，Forecast→3，顶层综合→1）
+# 键/操作符同 json-rules-engine；signal 值来自 signal-type.yaml 的中文枚举
+# signalKinds 不在此声明，装配时取 signal-type.yaml 全部 signals 的并集
+- rule: 1                        # 顶层综合（top）
+  default: 等待                  # fail-closed：无规则命中 → 不交易
+  decide:
+    - signal: 多
+      when:
+        - { signal: 多,     operator: greaterThanInclusive, value: 2 }   # 3 个方向指标多数决
+        - { signal: 等待,   operator: equal, value: 0 }                  # 任何等待（t2/t5）否决
+        - { signal: 不能多, operator: equal, value: 0 }                  # S&R 否决
+        - { signal: 未就绪, operator: equal, value: 0 }                  # Forecast 否决
+    - signal: 空                  # 对称
+      when:
+        - { signal: 空,     operator: greaterThanInclusive, value: 2 }
+        - { signal: 等待,   operator: equal, value: 0 }
+        - { signal: 不能空, operator: equal, value: 0 }
+        - { signal: 未就绪, operator: equal, value: 0 }
+- rule: 2                        # S&R（子指标 type 4，各管一个方向）
+  default: NA                    # 未触发限制 → 无限制票
+  derive:
+    - { signal: 不能空, operator: equal, value: 1 }    # 任一子指标触发即限制
+    - { signal: 不能多, operator: equal, value: 1 }
+  # 双向同时触发时两条 derive 竞态（引擎要求互斥）——已知并接受：
+  # 顶层双否决 → 综合 等待，仅 S&R 自身显示值不定
+- rule: 3                        # Forecast（子指标 type 6）
+  default: NA
+  derive:
+    - { signal: 未就绪, operator: greaterThanInclusive, value: 1 }   # 任一未就绪即未就绪
