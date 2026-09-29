@@ -1,6 +1,6 @@
 # 绑定：indicator.yaml 的 `rule: N` 字段（S&R→2，Forecast→3，顶层综合→1）
-# 键/操作符同 json-rules-engine；signal 值来自 signal-type.yaml 的中文枚举
-# signalKinds 不在此声明，装配时取 signal-type.yaml 全部 signals 的并集
+# 键/操作符同 json-rules-engine；signal 值来自 signal-type.yaml 的枚举。
+# signal 的可选值不在此声明，装配时根据 indicator.yaml 中的相应的signal 类型 “type“ 在 signal-type.yaml 中找到所有可选值
 - rule: 1                        # 顶层综合（top）
   default: 等待                  # fail-closed：无规则命中 → 不交易
   decide:

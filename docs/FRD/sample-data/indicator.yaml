@@ -13,6 +13,7 @@
       type: 4
     - name: No long up close to R
       type: 4
+  rule: 2
 - name: MAs flatten or oscillate no trade
   type: 5
 - name: HTF(+1) MAs flatten or oscillate no trade
@@ -24,3 +25,5 @@
       type: 6
     - name: SL too small
       type: 6
+  rule: 3
+- rule: 1  
