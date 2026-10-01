@@ -1,0 +1,86 @@
+{
+  "indicators": [
+    {
+      "name": "S&R(支撑阻力)",
+      "default": "NA",
+      "derive": [
+        {
+          "signal": "不能空",
+          "operator": "equal",
+          "value": 1
+        },
+        {
+          "signal": "不能多",
+          "operator": "equal",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "Forecast",
+      "default": "NA",
+      "derive": [
+        {
+          "signal": "未就绪",
+          "operator": "greaterThanInclusive",
+          "value": 1
+        }
+      ]
+    }
+  ],
+  "top": {
+    "default": "等待",
+    "decide": [
+      {
+        "signal": "多",
+        "when": [
+          {
+            "signal": "多",
+            "operator": "greaterThanInclusive",
+            "value": 2
+          },
+          {
+            "signal": "等待",
+            "operator": "equal",
+            "value": 0
+          },
+          {
+            "signal": "不能多",
+            "operator": "equal",
+            "value": 0
+          },
+          {
+            "signal": "未就绪",
+            "operator": "equal",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "signal": "空",
+        "when": [
+          {
+            "signal": "空",
+            "operator": "greaterThanInclusive",
+            "value": 2
+          },
+          {
+            "signal": "等待",
+            "operator": "equal",
+            "value": 0
+          },
+          {
+            "signal": "不能空",
+            "operator": "equal",
+            "value": 0
+          },
+          {
+            "signal": "未就绪",
+            "operator": "equal",
+            "value": 0
+          }
+        ]
+      }
+    ]
+  }
+}

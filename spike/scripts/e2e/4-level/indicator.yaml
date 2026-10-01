@@ -1,0 +1,30 @@
+# 4 层嵌套：波段(1) → 形态(2) → 中继(3) → 旗形/三角(4)。
+- name: 趋势
+  type: 2
+- name: 波段
+  type: 1
+  children:
+    - name: 动能
+      type: 2
+    - name: 形态
+      type: 1
+      children:
+        - name: 中继
+          type: 1
+          children:
+            - name: 旗形
+              type: 5
+            - name: 三角
+              type: 4
+          rule: 4
+      rule: 3
+  rule: 2
+- name: 预测
+  type: 1
+  children:
+    - name: 目标位
+      type: 6
+    - name: 止损
+      type: 6
+  rule: 5
+- rule: 1

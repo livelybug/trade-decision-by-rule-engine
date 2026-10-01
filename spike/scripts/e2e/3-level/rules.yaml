@@ -1,0 +1,32 @@
+# 允许集 = 参与计票指标的叶子类型递归并集（ADR 0001）：
+# rule 1（top）= t2 ∪ t4 ∪ t6；rule 2（波段）= t2 ∪ t4；
+# rule 3（形态）= t4；rule 4（预测）= t6。
+- rule: 1                        # 顶层综合
+  default: 等待
+  decide:
+    - signal: 多
+      when:
+        - { signal: 多,     operator: greaterThanInclusive, value: 2 }
+        - { signal: 等待,   operator: equal, value: 0 }
+        - { signal: 不能多, operator: equal, value: 0 }
+        - { signal: 未就绪, operator: equal, value: 0 }
+    - signal: 空
+      when:
+        - { signal: 空,     operator: greaterThanInclusive, value: 2 }
+        - { signal: 等待,   operator: equal, value: 0 }
+        - { signal: 不能空, operator: equal, value: 0 }
+        - { signal: 未就绪, operator: equal, value: 0 }
+- rule: 2                        # 波段：动能(t2) + 形态的一张派生票
+  default: 等待                  # 等待 ∈ t4 —— 递归叶子并集，与形态规则自身产出无关
+  derive:
+    - { signal: 多, operator: greaterThanInclusive, value: 2 }
+    - { signal: 空, operator: greaterThanInclusive, value: 2 }
+- rule: 3                        # 形态：头肩/双顶（t4）
+  default: NA
+  derive:
+    - { signal: 不能多, operator: equal, value: 1 }
+    - { signal: 不能空, operator: equal, value: 1 }
+- rule: 4                        # 预测：目标位/止损（t6）
+  default: NA
+  derive:
+    - { signal: 未就绪, operator: greaterThanInclusive, value: 1 }
