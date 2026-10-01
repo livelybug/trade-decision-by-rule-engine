@@ -1,5 +1,6 @@
 .agents
 .claude
+.pi
 
 # Logs
 logs
@@ -147,3 +148,4 @@ vite.config.ts.timestamp-*
 
 # Generated rule expansion debug dump (tests)
 tests/rule-verify/rules-expanded.json
+.DS_Store

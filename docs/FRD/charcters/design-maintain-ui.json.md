@@ -1,7 +1,30 @@
-# Design & Maintain Json for RJSF
+# Design & Maintain Json
+## Json for RJSF
 * RJSF: React JSON Schema Form (https://github.com/rjsf-team/react-jsonschema-form). 
 * 运行 npm run gen:ui-schemas，从 docs/FRD/sample-data/ 的两份 YAML 源数据（indicator.yaml、signal-type.yaml）生成 RJSF 可直接消费的三份 JSON：schema.json、uiSchema.json、formData.json。
 * schema.json (what the form is), uiSchema.json (how to render it), and formData.json (what the formdata is) 
+
+## Json for json-rules-engine
+现在要为每个聚合指标添加 rule：
+### 如何设计 `rules.yaml`（总结） 
+* from commit (820e204445373b760e25d3e57f439b1b2a7c0ff4 ,  f3f97b4d195bcb5de2eb1675da591b19f6fa4b0d ,ca6a3b70176c5a069ea7181dfa8e6980d2fec4c1)
+
+**编写/扩展文件的步骤：**
+
+1. **确定需要规则的内容**：每个 聚合指标（type 1，有子项）都有一个 `derive` 规则；顶层综合有一个 `decide` 规则，编号始终为 `1`。非聚合指标没有规则 — 它们的信号由用户输入。
+2. **绑定**：在 `indicator.yaml` 中的聚合指标上设置 `rule: N`；顶层绑定是尾部的 `- rule: 1` 条目。
+3. **编写规则体** — 仅包含纯逻辑：
+   - `default` 首先（故障关闭：顶层 等待，派生规则 NA）。
+   - `derive`：计算子信号的扁平 `{signal, operator, value}` 条件。
+   - `decide`：`- signal: <outcome>` 分支，每个分支带有一个 `when` 条件列表，统计一级投票。
+4. **从语义工具箱中选择操作符**：多数决 → 对方向计数使用 `greaterThanInclusive`；否决 → 对禁止信号使用 `equal 0`；任意子项触发 → 对限制使用 `equal 1`。
+5. **绝不声明信号枚举**：允许的值是在装配时根据 `type` 计算的（遵循 `ca6a3b7` 的三种情况算法）。文件仅引用中文信号名称。
+6. **遵守引擎约束**：每个节点的分支必须互斥 — 双向冲突会退回到 `default`（S&R 竞争条件：已记录、已接受、顶层落入 等待）。
+
+**未来生成器的验证契约**（ADR 后续影响）：对已知键列表 `{rule, default, derive, decide, when, signal, operator, value}` 进行故障关闭键校验 — 与 `indicator.yaml` 的 issue #8 理念相同。
+
+**当前示例由三个规则涵盖，即三个角色**：规则 1 = 多数决 + 4 路否决的决策；规则 2 = 双向限制派生；规则 3 = 单一标志"任意未就绪"派生 — 未来可据此扩展。
+
 
 ## 功能需求
 
