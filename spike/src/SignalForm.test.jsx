@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { cleanup, render, screen, within, fireEvent } from '@testing-library/react'
 import { SignalForm } from './SignalForm'
+import initialFormData from './generated/formData.json'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 // The fieldset of the array item whose prefilled (disabled) name input matches.
 const itemFieldset = (name) => screen.getByDisplayValue(name).closest('fieldset')
@@ -73,4 +77,29 @@ test('name/signal keys hidden: no label elements render, only values', () => {
 test('lists locked: no add/remove/order/submit buttons render', () => {
   render(<SignalForm />)
   expect(screen.queryAllByRole('button')).toHaveLength(0)
+})
+
+test('onChange debugs the mapped facts alongside formData', () => {
+  const debug = vi.spyOn(console, 'debug').mockImplementation(() => {})
+  render(<SignalForm />)
+  fireEvent.change(within(itemFieldset('EMA89 + DKX')).getByRole('combobox'), {
+    target: { value: '1' }, // 空
+  })
+  expect(debug).toHaveBeenCalledWith('formData', expect.objectContaining({ indicators: expect.any(Array) }))
+  expect(debug).toHaveBeenCalledWith('facts', expect.objectContaining({
+    signals: expect.objectContaining({ 'EMA89 + DKX': { signal: '空' } }),
+  }))
+})
+
+test('controlled usage: onChange still debugs mapped facts and forwards formData', () => {
+  const debug = vi.spyOn(console, 'debug').mockImplementation(() => {})
+  const onChange = vi.fn()
+  render(<SignalForm value={initialFormData} onChange={onChange} />)
+  fireEvent.change(within(itemFieldset('EMA89 + DKX')).getByRole('combobox'), {
+    target: { value: '1' }, // 空
+  })
+  expect(debug).toHaveBeenCalledWith('facts', expect.objectContaining({
+    signals: expect.objectContaining({ 'EMA89 + DKX': { signal: '空' } }),
+  }))
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ indicators: expect.any(Array) }))
 })
