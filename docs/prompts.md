@@ -20,6 +20,13 @@ Please update #2 accordingly after confirm.
 * In the single web page created by npm run dev
   in  @spike/ . The page is already running. Please be noted it's responsive.
 
+* Task: 
+  #22, toFacts() output "facts 1". 
+  * In @spike/src/App.jsx#35, it's the current logic to process indicator signal.
+  * Change to:  
+    - Input "facts 1"; 
+    - process logic: json-rules-engine, with rule(spike/src/generated/rules.json). 
+
 ## 可复用提示词：嵌套聚合图（mermaid）
 
 > 来源：tests/rule-verify/solution/trade-fixed-technical-doc.md 图 2 的画法提炼。把 〈〉 三处换成实际内容即可；权重一节整段可选。

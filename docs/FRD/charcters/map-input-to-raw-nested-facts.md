@@ -5,6 +5,7 @@
 Commit b6365c235de23161654438b86567ab4394e1eb55 printed the `formData` to console.
 
 `formData` example:
+
 ```json
 {
   "indicators": [
@@ -72,6 +73,7 @@ Commit b6365c235de23161654438b86567ab4394e1eb55 printed the `formData` to consol
     }
   ]
 }
+
 ​​```
 
 * The submit button just triggers the browser's native form submission, which RJSF intercepts and hands off to your own onSubmit callback. Not needed for now.

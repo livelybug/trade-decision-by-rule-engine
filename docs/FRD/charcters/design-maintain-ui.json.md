@@ -18,7 +18,7 @@
    - `derive`：计算子信号的扁平 `{signal, operator, value}` 条件。
    - `decide`：`- signal: <outcome>` 分支，每个分支带有一个 `when` 条件列表，统计一级投票。
 4. **从语义工具箱中选择操作符**：多数决 → 对方向计数使用 `greaterThanInclusive`；否决 → 对禁止信号使用 `equal 0`；任意子项触发 → 对限制使用 `equal 1`。
-5. **绝不声明信号枚举**：允许的值是在装配时根据 `type` 计算的（遵循 `ca6a3b7` 的三种情况算法）。文件仅引用中文信号名称。
+5. **绝不声明信号枚举**：允许的值是在装配时根据 `type` 计算的（遵循 `ca6a3b7` 的三种情况算法）。文件仅引用信号名称。
 6. **遵守引擎约束**：每个节点的分支必须互斥 — 双向冲突会退回到 `default`（S&R 竞争条件：已记录、已接受、顶层落入 等待）。
 
 **未来生成器的验证契约**（ADR 后续影响）：对已知键列表 `{rule, default, derive, decide, when, signal, operator, value}` 进行故障关闭键校验 — 与 `indicator.yaml` 的 issue #8 理念相同。
@@ -30,8 +30,8 @@
 
 spike 挂载后，「交易信号录入」表单开箱即渲染。
 
-* 输入：indicator.yaml 为指标清单（顶级与子指标，各含 name、type）；signal-type.yaml 定义各 type（1–6）允许的中文信号集合
-* schema.json：每个指标独立一份结构，signal 的选项精确等于该指标 type 允许的中文信号集合（如 type 5 仅 NA/等待）；id、name 由脚本固定；type 1（整合型，信号集为空、由子指标共同决定）不生成 signal，不接受用户输入
+* 输入：indicator.yaml 为指标清单（顶级与子指标，各含 name、type）；signal-type.yaml 定义各 type（1–6）允许的信号集合
+* schema.json：每个指标独立一份结构，signal 的选项精确等于该指标 type 允许的信号集合（如 type 5 仅 NA/等待）；id、name 由脚本固定；type 1（整合型，信号集为空、由子指标共同决定）不生成 signal，不接受用户输入
 * uiSchema.json：id 不显示；name 禁用不可编辑；name、signal 只显示值不显示字段名；signal 用下拉选择（type 1 整合型无 signal、无下拉）；指标列表不可增删、不可排序
 * formData.json：指标的值全部落在其中，覆盖全部顶级及子指标；id 全树连续编号从 0 起（子指标续同一计数），name 取自 indicator.yaml；不含 signal 键，即初值为空、未填写
 * 源数据键严格校验（fail closed）：indicator.yaml 行仅接受 name/type/note/children，signal-type.yaml 条目仅接受 type/signals/description（description 为已知忽略项，不参与生成）；出现其余键时生成立即失败，错误指明行名（或 type）与键名，不静默生成缺失该字段的表单
