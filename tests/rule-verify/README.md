@@ -1,10 +1,10 @@
 # rule-verify — trade decisions via json-rules-engine
 
-A runnable rule-driven trade decision: indicators vote (`long`/`short`/`wait`),
-aggregate indicators derive their vote from sub-indicator tallies, aggregates
-nest to any depth (a sub-aggregate casts exactly one derived vote in its
-parent), and top-level decide rules tally every top-level indicator into one
-`overall` action.
+A runnable rule-driven trade decision: indicators vote (each in the
+enumeration of its signal type, per `signal-type.json`), aggregate indicators
+derive their vote from sub-indicator tallies, aggregates nest to any depth (a
+sub-aggregate casts exactly one derived vote in its parent), and top-level
+decide rules tally every top-level indicator into one `overall` action.
 
 ## Setup & run
 
@@ -13,36 +13,47 @@ cd tests
 npm install          # installs json-rules-engine (npm files stay at tests/ level)
 cd rule-verify       # scripts resolve node_modules from the parent tests/
 
-node trade-fixed.js [input.json] [rules.json]   # both arguments optional
+node trade-fixed.js [input.json] [rules.json] [signal-type.json]   # all args optional
 
 node trade-fixed.js                                  # default input + default rules (rules.json)
-node trade-fixed.js input-rsi-long.json
-node trade-fixed.js input-timing-probe.json
-node trade-fixed.js input-rsi-long.json rules.json   # rules file as 2nd arg
-
-node trade-fixed.js input-nested.json rules-nested.json                  # any-depth nesting
-node trade-fixed.js input-nested-timing-probe.json rules-nested.json
-node trade-fixed.js input-nested-missing.json rules-nested.json
-node trade-fixed.js "" rules-nested.json             # empty 1st arg → built-in input
-
-node trade-fixed.js sample_config/3/input.json sample_config/3/rules.json  # 3-level sample
-node trade-fixed.js sample_config/4/input.json sample_config/4/rules.json  # 4-level sample
+node trade-fixed.js "" rules.json signal-type.json   # all three explicit ("" → built-in input)
 ```
+
+Three-file contract (ADR 0002): input leaves embed their signal type
+(`{"signal": "多", "type": 2}`); `rules.json` carries no `signalKinds`;
+`signal-type.json` — a JSON transcription of
+`docs/FRD/sample-data/signal-type.yaml` (descriptions dropped), one copy per
+sample directory — supplies each type's enumeration.
+
+> **Migration status**: only the script-default set (`rules.json`, the
+> built-in input, `signal-type.json` next to the script) speaks the
+> three-file contract. `input-*.json`, `rules-nested.json`, and
+> `sample_config/3,4` are still old-format (no leaf `type`, top-level
+> `signalKinds`) and fail fast until migrated (follow-up issue).
 
 ## Expected outputs
 
-**1. Default input** (built into `trade-fixed.js`; `rsi = short` conflicts with
-the others, so rule "signal conflict → no trade" applies):
+**1. Default input** (built into `trade-fixed.js`; three signal types —
+`boll.upper` is type 3, whose `临界点提醒` (critical-point reminder) never
+votes a direction, and `vol.mfi` is type 5, a filter that can only vote
+`NA`/`等待`; the rest are type 2. `boll` tallies `{临界点提醒: 1, 多: 2}` → 多;
+`vol` tallies `{多: 2, 等待: 1}` → 多; `rsi = 空` conflicts with the others at
+top, so the conflict rule applies and `overall` degrades to `top.default`):
 
 ```json
 {
-  "macd": "long",
-  "rsi": "short",
-  "boll": "long",
-  "vol": "long",
-  "overall": "wait"
+  "macd": "多",
+  "rsi": "空",
+  "boll": "多",
+  "vol": "多",
+  "overall": "等待"
 }
 ```
+
+Cases 2–9 below still reference old-format files (`input-*.json`,
+`rules-nested.json`, `sample_config/`) — pending migration to the three-file
+contract; running them against the new script fails fast. They are kept as
+the specification for the follow-up.
 
 **2. `input-rsi-long.json`** (all four indicators agree, so the conflict rule
 doesn't block):
@@ -217,23 +228,30 @@ children: direct leaves (one path each), unnamed subgroups (`group: true`, whole
 subtree flattened), and named sub-aggregates (an `{indicator, default}` ref that
 will read the child's derived vote — exactly one vote per child). A node with no
 named sub-aggregates keeps whole-subtree flattening. `top.sources` is rebuilt from
-the top-level result. The node table is dumped to `rules-expanded.json` so you can
-inspect exactly what ran.
+the top-level result. Every node's **tally key** — the vocabulary its tally is
+zero-initialized over — is computed here from the leaves' embedded `type`: a
+leaf's enumeration from `signal-type.json`, an aggregate's = the union of its
+tally sources' enumerations (a named sub-aggregate contributes its
+`derive ∪ default`, per ADR 0001), and `top` = the directs' enumerations ∪ each
+aggregate's votes. `derive`/`default`/`decide` references outside the node's
+tally key throw at startup with the indicator's name. The node table is dumped
+to `rules-expanded.json` so you can inspect exactly what ran (directs carry
+`signalType` + `signals`; aggregates and `top` carry their `tally` key).
 
 **2. The `signal-tally` fact** does all vote counting. Conditions invoke it with
-`params.sources` and `params.all` (= `signalKinds`); it resolves each source and
-returns a tally object like `{ long: 2, short: 0, wait: 1 }`:
+`params.sources` and `params.all` (= that node's tally key); it resolves each
+source and returns a tally object like `{ "多": 2, "空": 0, "等待": 1 }`:
 
 - a `path` source is read from `userInput`; with `group: true` the whole sub-indicator
   subtree is flattened into individual votes (`flattenSignals` recurses to any depth);
   this is how unnamed subgroups and child-less aggregates count
 - an `indicator` source reads the derived `<indicator>-signal` fact; if none exists
-  (no derive rule fired), it falls back to the source's `default` (auto-completed
-  from the child's own `default`, `'wait'` if unset)
+  (no derive rule fired), it falls back to the source's `default` (copied from the
+  child's own `default`, which is required)
 
-Tallies are zero-initialized over `signalKinds` and still count unknown signal
-values. With `{ cache: true }`, identical `params` compute once per run — the
-long/short derive rules of one indicator share a single tally.
+Tallies are zero-initialized over the node's tally key and still count unknown
+signal values. With `{ cache: true }`, identical `params` compute once per run —
+all derive rules of one indicator share a single tally.
 
 **3. The `success` handler** writes each fired `derived` event back into the almanac
 as `<indicator>-signal`. This is how a deeper layer's derived vote becomes its
@@ -251,7 +269,8 @@ Because the engine evaluates priority buckets highest first (each bucket fully
 completing before the next starts), deeper nodes derive before their parents
 tally, and parents before `top`. The ordering invariant — every parent→child
 edge needs `child.priority > parent.priority` — is validated at expansion time;
-a violation throws with both node names instead of silently degrading to `wait`.
+a violation throws with both node names instead of silently degrading to the
+node's `default`.
 
 **5. `main()`** resolves the input (argv or the built-in default) and rules file
 (argv or `rules.json` next to the script), expands, runs
@@ -280,7 +299,11 @@ cannot be inferred from the input:
   fall back to its `default`
 - `top.decide[]` — the final decision rules over all top-level signals
 - `top.default` — `overall` value when no decide rule matches
-- `signalKinds` — all known signal values (tallies are zero-initialized with these)
+- every `default` (aggregates, sub-aggregates, `top`) is **required** — the
+  code carries no enumeration literals, so there is no built-in fallback value
+- `signalKinds` is gone: each node's tally key is derived from the leaves'
+  `type` via `signal-type.json` (third CLI arg, default `signal-type.json`
+  next to the script)
 
 At startup `trade-fixed.js` expands this into the full config:
 
@@ -308,48 +331,51 @@ tally): rules in the same priority bucket evaluate in parallel, so two firing
 derives of one node would race writing the same fact. Likewise keep `top.decide[]`
 entries mutually exclusive — when several fire, the first event wins.
 
-Edit the JSON and rerun — no code change needed. Or keep several rule sets side by side
-and pick one per run by passing it as the second argument (paths are resolved relative to
-the current directory; the default `rules.json` lives next to the script):
+Edit the JSON and rerun — no code change needed. Or keep several rule sets side by
+side and pick one per run by passing it as the second argument (paths are resolved
+relative to the current directory; the defaults `rules.json` and `signal-type.json`
+live next to the script):
 
 ```bash
-node trade-fixed.js input-rsi-long.json rules.json
+node trade-fixed.js my-input.json my-rules.json my-signal-type.json
 ```
 
 ## Writing your own inputs
 
-Pass any JSON file with the same shape:
+Pass any JSON file with the same shape — every leaf embeds its signal `type`,
+whose enumeration in `signal-type.json` defines what it may vote:
 
 ```json
 {
   "signals": {
-    "macd": { "signal": "long" },
-    "rsi":  { "signal": "long" },
+    "macd": { "signal": "多", "type": 2 },
+    "rsi":  { "signal": "多", "type": 2 },
     "boll": {
-      "upper": { "signal": "long" },
-      "mid":   { "signal": "long" },
-      "lower": { "signal": "wait" }
+      "upper": { "signal": "临界点提醒", "type": 3 },
+      "mid":   { "signal": "多", "type": 2 },
+      "lower": { "signal": "多", "type": 2 }
     },
     "vol": {
-      "obv": { "signal": "short" },
-      "vr":  { "signal": "short" }
+      "obv": { "signal": "空", "type": 2 },
+      "vr":  { "signal": "空", "type": 2 }
     }
   }
 }
 ```
 
-Groups can nest arbitrarily deep. Combined with nested rules, inner groups become
-sub-aggregates: with `rules-nested.json`, `boll`'s `speed`/`range` each derive their
-own vote first, then cast exactly one vote each in `boll`'s tally (while the direct
-leaf `mid` counts individually):
+Groups can nest arbitrarily deep. Combined with nested rules (a migrated
+`rules-nested.json`, see the migration note above), inner groups become
+sub-aggregates: `boll`'s `speed`/`range` each derive their own vote first,
+then cast exactly one vote each in `boll`'s tally (while the direct leaf
+`mid` counts individually):
 
 ```json
 {
   "signals": {
     "boll": {
-      "mid":   { "signal": "long" },
-      "speed": { "fast": { "signal": "long" }, "slow": { "signal": "long" } },
-      "range": { "high": { "signal": "long" }, "low":  { "signal": "wait" } }
+      "mid":   { "signal": "多", "type": 2 },
+      "speed": { "fast": { "signal": "多", "type": 2 }, "slow": { "signal": "多", "type": 2 } },
+      "range": { "high": { "signal": "多", "type": 2 }, "low":  { "signal": "等待", "type": 2 } }
     }
   }
 }

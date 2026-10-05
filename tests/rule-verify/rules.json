@@ -1,32 +1,31 @@
 {
-  "signalKinds": ["long", "short", "wait"],
   "indicators": [
     {
-      "name": "boll", "priority": 100, "default": "wait",
+      "name": "boll", "priority": 100, "default": "等待",
       "derive": [
-        { "signal": "long",  "operator": "greaterThanInclusive", "value": 2 },
-        { "signal": "short", "operator": "greaterThanInclusive", "value": 2 }
+        { "signal": "多",  "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "空", "operator": "greaterThanInclusive", "value": 2 }
       ]
     },
     {
-      "name": "vol", "priority": 100, "default": "wait",
+      "name": "vol", "priority": 100, "default": "等待",
       "derive": [
-        { "signal": "long",  "operator": "equal", "value": 2 },
-        { "signal": "short", "operator": "equal", "value": 2 }
+        { "signal": "多",  "operator": "equal", "value": 2 },
+        { "signal": "空", "operator": "equal", "value": 2 }
       ]
     }
   ],
   "top": {
     "priority": 1,
-    "default": "wait",
+    "default": "等待",
     "decide": [
-      { "signal": "long",  "when": [
-        { "signal": "long",  "operator": "greaterThanInclusive", "value": 2 },
-        { "signal": "short", "operator": "equal", "value": 0 }
+      { "signal": "多",  "when": [
+        { "signal": "多",  "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "空", "operator": "equal", "value": 0 }
       ]},
-      { "signal": "short", "when": [
-        { "signal": "short", "operator": "greaterThanInclusive", "value": 2 },
-        { "signal": "long",  "operator": "equal", "value": 0 }
+      { "signal": "空",  "when": [
+        { "signal": "空", "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "多", "operator": "equal", "value": 0 }
       ]}
     ]
   }
