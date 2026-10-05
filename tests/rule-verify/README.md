@@ -37,15 +37,17 @@ sample directory — supplies each type's enumeration.
 `boll.upper` is type 3, whose `临界点提醒` (critical-point reminder) never
 votes a direction, and `vol.mfi` is type 5, a filter that can only vote
 `NA`/`等待`; the rest are type 2. `boll` tallies `{临界点提醒: 1, 多: 2}` → 多;
-`vol` tallies `{多: 2, 等待: 1}` → 多; `rsi = 空` conflicts with the others at
-top, so the conflict rule applies and `overall` degrades to `top.default`):
+`vol` tallies `{多: 2, 等待: 1}` — `mfi`'s `等待` vote vetoes both direction
+derives (否决), so `vol` degrades to its `等待` default; `rsi = 空` conflicts
+with the others at top, so the conflict rule applies and `overall` degrades to
+`top.default`):
 
 ```json
 {
   "macd": "多",
   "rsi": "空",
   "boll": "多",
-  "vol": "多",
+  "vol": "等待",
   "overall": "等待"
 }
 ```
@@ -234,7 +236,10 @@ leaf's enumeration from `signal-type.json`, an aggregate's = the union of its
 tally sources' enumerations (a named sub-aggregate contributes its
 `derive ∪ default`, per ADR 0001), and `top` = the directs' enumerations ∪ each
 aggregate's votes. `derive`/`default`/`decide` references outside the node's
-tally key throw at startup with the indicator's name. The node table is dumped
+tally key throw at startup with the indicator's name — presence-independent:
+an absent sub-aggregate whose rule declares grandchildren is validated against
+their votes, while a wholly absent subtree yields an empty key (nothing to
+validate against) and only ever casts its `default`. The node table is dumped
 to `rules-expanded.json` so you can inspect exactly what ran (directs carry
 `signalType` + `signals`; aggregates and `top` carry their `tally` key).
 
@@ -286,10 +291,15 @@ directs read their path; and `overall` is the fired `trade` event's action or
 [`rules.json`](./rules.json) is a **reduced** rule file — it holds only what
 cannot be inferred from the input:
 
-- `indicators[]` — aggregate indicators only: `name`, `default`, and `derive[]` vote
-  thresholds (`type` and `path` are filled in automatically). An entry may carry its
-  own nested `indicators[]` of the same shape, recursively — that is how
-  `rules-nested.json` makes `boll` count `speed` and `range` as sub-aggregates
+- `indicators[]` — aggregate indicators only: `name`, `default`, and `derive[]`
+  vote thresholds (`type` and `path` are filled in automatically). A derive entry
+  is `{signal, operator, value}` (fires when that signal's count meets the
+  threshold) or `{signal, when: [{signal, operator, value}, …]}` for several
+  ANDed conditions, mirroring `top.decide`'s `when` — that is how `vol`'s
+  derives require `等待 = 0` (a filter's 等待 vote vetoes the direction, 否决).
+  An entry may carry its own nested `indicators[]` of the same shape,
+  recursively — that is how `rules-nested.json` makes `boll` count `speed` and
+  `range` as sub-aggregates
 - `priority` (on each aggregate indicator) and `top.priority` — each rule group's
   evaluation priority. Optional: the default is `depth × 100` (top-level aggregates
   100, their children 200, …) with `top.priority` defaulting to 1. Every

@@ -118,8 +118,11 @@ function expandRules(reduced, userInput, signalTypes) {
       }
       tally = union
     }
-    if (inputNode !== undefined) {                   // 子树在场才校验词汇；缺席只能投 default，无从校验
-      for (const d of rule.derive) tallyKey(rule.name, tally, d.signal)
+    if (tally.size > 0) {                           // 计票键非空即校验（与子树在场与否无关）；空键 = 子树整体缺席，只能投 default
+      for (const d of rule.derive) {
+        tallyKey(rule.name, tally, d.signal)        // 派生票 ∈ 子源并集（同 ADR 0001）
+        if (d.when) for (const w of d.when) tallyKey(rule.name, tally, w.signal)
+      }
       tallyKey(rule.name, tally, rule.default)
     }
     const node = { name: rule.name, path, depth, type: 'aggregate', priority,
@@ -207,13 +210,13 @@ function buildRules(engine, cfg) {
       engine.addRule({
         name: `${node.name}-derive-${d.signal}`,
         priority: node.priority,
-        conditions: { all: [{
+        conditions: { all: (d.when || [d]).map(w => ({   // when: 多条件 AND（同 top.decide）；缺省 = 单条件 {operator, value}
           fact: 'signal-tally',
           params: { sources, all: node.tally },    // 计票键逐节点：票源枚举并集
-          path: `$.${d.signal}`,                    // ★ 从 tally 对象取该信号计数
-          operator: d.operator,
-          value: d.value,
-        }]},
+          path: `$.${w.signal}`,                    // ★ 从 tally 对象取该信号计数
+          operator: w.operator,
+          value: w.value,
+        }))},
         event: { type: 'derived', params: { indicator: node.name, signal: d.signal } },
       })
     }
