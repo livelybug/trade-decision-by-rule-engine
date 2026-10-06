@@ -238,8 +238,11 @@ tally sources' enumerations (a named sub-aggregate contributes its
 aggregate's votes. `derive`/`default`/`decide` references outside the node's
 tally key throw at startup with the indicator's name — presence-independent:
 an absent sub-aggregate whose rule declares grandchildren is validated against
-their votes, while a wholly absent subtree yields an empty key (nothing to
-validate against) and only ever casts its `default`. The node table is dumped
+their votes, and a wholly absent subtree yields an empty key, so its
+references are validated against the union of all type enumerations in
+`signal-type.json` instead (nothing unvalidated can ride `derive ∪ default`
+into a parent's tally key), while at runtime it only ever casts its
+`default`. The node table is dumped
 to `rules-expanded.json` so you can inspect exactly what ran (directs carry
 `signalType` + `signals`; aggregates and `top` carry their `tally` key).
 
