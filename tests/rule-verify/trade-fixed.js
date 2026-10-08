@@ -154,8 +154,10 @@ function expandRules(reduced, userInput, signalTypes) {
   if (typeof reduced.top.default !== 'string' || !reduced.top.default)
     throw new Error('expandRules: top is missing "default"')
   const topTally = new Set([...directs.flatMap(d => d.signals), ...aggregates.flatMap(a => [...votesOf(a)])])
-  for (const dec of reduced.top.decide) for (const w of dec.when)
-    tallyKey('top', topTally, w.signal)
+  for (const [i, dec] of reduced.top.decide.entries()) {  // 派发动作本身也 ∈ 顶层计票键（#28），报错定位到条目
+    tallyKey(`top.decide[${i}]`, topTally, dec.signal)
+    for (const w of dec.when) tallyKey('top', topTally, w.signal)
+  }
   tallyKey('top', topTally, reduced.top.default)
   return {
     directs,
