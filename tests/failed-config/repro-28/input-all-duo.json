@@ -1,0 +1,40 @@
+{
+  "signals": {
+    "macd": {
+      "signal": "多",
+      "type": 2
+    },
+    "rsi": {
+      "signal": "多",
+      "type": 2
+    },
+    "boll": {
+      "upper": {
+        "signal": "多",
+        "type": 2
+      },
+      "mid": {
+        "signal": "多",
+        "type": 2
+      },
+      "lower": {
+        "signal": "多",
+        "type": 2
+      }
+    },
+    "vol": {
+      "obv": {
+        "signal": "多",
+        "type": 2
+      },
+      "vr": {
+        "signal": "多",
+        "type": 2
+      },
+      "mfi": {
+        "signal": "等待",
+        "type": 5
+      }
+    }
+  }
+}
