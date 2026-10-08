@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宽门与窄门</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* plan — 单栏阅读页；主题：单词本与两道门。布局：hero → 双图（窄门/宽门）→ 对照表 → 取舍。
+   tokens: paper/ink 底与字（灰偏青）；teal 自家词·圈·窄门；amber 别家词·宽门·漏网；red 拦下·垃圾词。
+   display: ZCOOL KuaiLe（题）；body: Noto Sans SC；data: JetBrains Mono（报错/代号） */
+:root {
+  --bg: #F7FAF8; --fg: #1C2B27; --muted: #5C6E69; --card: #FFFFFF; --line: #D9E3DE;
+  --teal: #0E7C6B; --teal-soft: rgba(14, 124, 107, .10);
+  --amber: #A85E0B; --amber-soft: rgba(168, 94, 11, .13);
+  --red: #C23B33; --red-soft: rgba(194, 59, 51, .10);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101B18; --fg: #E7EFEA; --muted: #93A5A0; --card: #16231F; --line: #2A3A34;
+    --teal: #53C9B2; --teal-soft: rgba(83, 201, 178, .16);
+    --amber: #E5A54B; --amber-soft: rgba(229, 165, 75, .16);
+    --red: #EE7B6F; --red-soft: rgba(238, 123, 111, .15);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101B18; --fg: #E7EFEA; --muted: #93A5A0; --card: #16231F; --line: #2A3A34;
+  --teal: #53C9B2; --teal-soft: rgba(83, 201, 178, .16);
+  --amber: #E5A54B; --amber-soft: rgba(229, 165, 75, .16);
+  --red: #EE7B6F; --red-soft: rgba(238, 123, 111, .15);
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 400 17px/1.75 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  padding-inline: 20px; padding-block: 40px 56px;
+}
+main { max-width: 640px; margin: 0 auto }
+h1, h2 { text-wrap: balance }
+h1 {
+  font: 400 clamp(36px, 8vw, 54px)/1.25 'ZCOOL KuaiLe', 'Noto Sans SC', 'PingFang SC', sans-serif;
+  margin: 10px 0 14px;
+}
+h2 { font-size: 21px; margin: 0 0 14px }
+.eyebrow {
+  font: 700 12px/1 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  letter-spacing: .18em; color: var(--muted);
+}
+.lede { font-size: 18px; margin: 0; max-width: 34em }
+.lede b { color: var(--teal) } .lede .w { color: var(--amber) }
+section { margin-top: 40px }
+
+.panel {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 18px 18px 12px; overflow: hidden;
+}
+.panel + .panel { margin-top: 18px }
+.panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px }
+.pill {
+  display: inline-block; padding: 3px 12px 4px; border-radius: 999px;
+  font-size: 14px; font-weight: 700;
+}
+.pill-narrow { background: var(--teal-soft); color: var(--teal) }
+.pill-wide { background: var(--amber-soft); color: var(--amber) }
+.panel-sub { color: var(--muted); font-size: 14px }
+.panel svg { display: block; width: 100%; height: auto }
+figcaption { font-size: 14.5px; color: var(--muted); padding: 8px 4px 6px; text-wrap: balance }
+figcaption b { color: var(--fg) }
+
+table { width: 100%; border-collapse: collapse; font-size: 15px }
+th, td { padding: 10px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle }
+th { color: var(--muted); font-size: 12.5px; font-weight: 700; padding-top: 0 }
+td:first-child { font-weight: 700 }
+td .en { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 14px }
+td .sub { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted) }
+.tag { display: inline-block; padding: 2px 10px 3px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap }
+.tag-pass { background: var(--teal-soft); color: var(--teal) }
+.tag-block { background: var(--red-soft); color: var(--red) }
+.tag-leak { background: var(--amber-soft); color: var(--amber); outline: 1.5px dashed var(--amber) }
+
+.why p { margin: 0 0 12px; max-width: 34em }
+.why p:last-child { margin-bottom: 0 }
+footer {
+  margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--line);
+  color: var(--muted); font-size: 12.5px; line-height: 1.9;
+}
+footer .err {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 11.5px;
+  display: block; white-space: pre-wrap; word-break: break-all;
+}
+
+/* SVG */
+.own-circle { fill: var(--teal-soft); stroke: var(--teal); stroke-width: 2 }
+.wide-circle { fill: var(--amber-soft); stroke: var(--amber); stroke-width: 2; stroke-dasharray: none }
+.circle-label { fill: var(--muted); font-size: 13.5px; font-weight: 500; font-family: 'Noto Sans SC', sans-serif }
+.chip rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5 }
+.chip text { fill: var(--fg); font-size: 17px; font-weight: 500; font-family: 'Noto Sans SC', sans-serif; text-anchor: middle }
+.chip-own rect { stroke: var(--teal) }
+.chip-alien rect { stroke: var(--amber); stroke-dasharray: 7 5 }
+.chip-garbage rect { stroke: var(--red); stroke-dasharray: 7 5 }
+.chip-garbage text { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 15px }
+.badge circle { fill: var(--teal) }
+.badge text { fill: var(--bg); font-size: 14px; font-weight: 700; text-anchor: middle; font-family: sans-serif }
+.arrow { stroke: var(--muted); stroke-width: 2; fill: none }
+#ah path { fill: var(--muted) }
+.mark { fill: var(--red); font-size: 27px; font-weight: 700; text-anchor: middle; font-family: sans-serif }
+.mark-label { fill: var(--red); font-size: 13px; font-weight: 700; font-family: 'Noto Sans SC', sans-serif }
+.note { fill: var(--muted); font-size: 12.5px; text-anchor: middle; font-family: 'Noto Sans SC', sans-serif }
+.note-alien { fill: var(--amber); font-weight: 700 }
+.missing-book { fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-dasharray: 6 6 }
+.missing-q { fill: var(--muted); font-size: 24px; font-weight: 700; text-anchor: middle }
+
+.panel, .ledger, .why { animation: rise .5s ease both }
+@keyframes rise { from { opacity: .01; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .panel, .ledger, .why { animation: none } }
+</style>
+
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">ELI5 · RULE-VERIFY #27 的取舍</p>
+    <h1>在场是窄门，缺席是宽门</h1>
+    <p class="lede">每本「单词本」就是一个信号类型的枚举。规则引用一个词时：<b>子树在场</b>，只认自家本子上的词；<span class="w">子树缺席</span>，本子没带来，只好认<b style="color:var(--amber)">所有本子</b>上的词——门变宽了，别家的词就溜了过去。</p>
+  </header>
+
+  <section aria-label="两道门">
+    <figure class="panel">
+      <div class="panel-head"><span class="pill pill-narrow">窄门</span><span class="panel-sub">子树在场 · 本子在手上</span></div>
+      <svg viewBox="0 0 560 380" role="img" aria-label="在场：小圈里只有自家本子的四个词；别家的词和不是词都被拦在圈外">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z"/>
+          </marker>
+        </defs>
+        <circle class="own-circle" cx="280" cy="205" r="132"/>
+        <text class="circle-label" x="280" y="106" text-anchor="middle">自家本子的词（= 计票键）</text>
+        <g class="chip chip-own"><rect x="164" y="150" width="104" height="44" rx="22"/><text x="216" y="179">多</text></g>
+        <g class="chip"><rect x="292" y="150" width="104" height="44" rx="22"/><text x="344" y="179">空</text></g>
+        <g class="chip"><rect x="164" y="214" width="104" height="44" rx="22"/><text x="216" y="243">NA</text></g>
+        <g class="chip"><rect x="292" y="214" width="104" height="44" rx="22"/><text x="344" y="243">等待</text></g>
+        <g class="badge"><circle cx="272" cy="152" r="12"/><text x="272" y="157">✓</text></g>
+        <g class="chip chip-alien"><rect x="372" y="26" width="120" height="42" rx="21"/><text x="432" y="53">临界点提醒</text></g>
+        <text class="note" x="432" y="90">别家的词（类型 3 的词）</text>
+        <line class="arrow" x1="416" y1="76" x2="382" y2="106" marker-end="url(#ah)"/>
+        <text class="mark" x="390" y="136">✕</text>
+        <text class="mark-label" x="416" y="130">拦下</text>
+        <g class="chip chip-garbage"><rect x="44" y="286" width="112" height="42" rx="21"/><text x="100" y="313">garbage</text></g>
+        <text class="note" x="100" y="278">哪本本子都没有</text>
+        <line class="arrow" x1="122" y1="284" x2="158" y2="266" marker-end="url(#ah)"/>
+        <text class="mark" x="176" y="274">✕</text>
+        <text class="mark-label" x="200" y="256">拦下</text>
+      </svg>
+      <figcaption>计票键就是<b>自家本子的词</b>。引用落在圈内才放行——别家的词、根本不是词，启动即报错。</figcaption>
+    </figure>
+
+    <figure class="panel">
+      <div class="panel-head"><span class="pill pill-wide">宽门</span><span class="panel-sub">子树缺席 · 本子没带来</span></div>
+      <svg viewBox="0 0 560 380" role="img" aria-label="缺席：本子没带来，改用一个大圈装下所有本子的全部词；别家的词落在了圈内，垃圾词仍在圈外">
+        <circle class="wide-circle" cx="280" cy="205" r="160"/>
+        <text class="circle-label" x="280" y="66" text-anchor="middle">所有本子的并集（宽门）</text>
+        <rect class="missing-book" x="34" y="30" width="128" height="58" rx="12"/>
+        <text class="missing-q" x="98" y="56">?</text>
+        <text class="note" x="98" y="80">本子没带来</text>
+        <g class="chip chip-own"><rect x="232" y="88" width="96" height="40" rx="20"/><text x="280" y="114">多</text></g>
+        <g class="chip"><rect x="306" y="116" width="86" height="40" rx="20"/><text x="349" y="142">空</text></g>
+        <g class="chip chip-alien"><rect x="322" y="185" width="116" height="40" rx="20"/><text x="380" y="211">临界点提醒</text></g>
+        <g class="chip"><rect x="304" y="250" width="96" height="40" rx="20"/><text x="352" y="276">不能空</text></g>
+        <g class="chip"><rect x="232" y="282" width="96" height="40" rx="20"/><text x="280" y="308">等待</text></g>
+        <g class="chip"><rect x="170" y="250" width="76" height="40" rx="20"/><text x="208" y="276">NA</text></g>
+        <g class="chip"><rect x="132" y="185" width="96" height="40" rx="20"/><text x="180" y="211">不能多</text></g>
+        <g class="chip"><rect x="160" y="116" width="96" height="40" rx="20"/><text x="208" y="142">未就绪</text></g>
+        <line class="arrow" x1="440" y1="205" x2="462" y2="205" marker-end="url(#ah)"/>
+        <text class="note note-alien" x="466" y="198">别家的词</text>
+        <text class="note note-alien" x="466" y="218">放行 · 漏网</text>
+        <g class="chip chip-garbage"><rect x="420" y="34" width="112" height="38" rx="19"/><text x="476" y="59">garbage</text></g>
+        <line class="arrow" x1="452" y1="82" x2="414" y2="104" marker-end="url(#ah)"/>
+        <text class="mark" x="404" y="126">✕</text>
+        <text class="mark-label" x="404" y="150">拦下</text>
+        <text class="mark-label" x="476" y="26" text-anchor="middle" style="fill:var(--muted);font-weight:500">不是词</text>
+      </svg>
+      <figcaption>计票键空了，只能退一步：对照<b>所有本子的并集</b>。不是词照样拦下；别家的词也落在了圈内——放行。</figcaption>
+    </figure>
+  </section>
+
+  <section class="ledger" aria-label="对照表">
+    <h2>同一批词，两道门</h2>
+    <table>
+      <thead>
+        <tr><th>引用的词</th><th>它是什么</th><th>在场 · 窄门</th><th>缺席 · 宽门</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>多</td><td>自家本子上的词<span class="sub">类型 2 的枚举</span></td>
+          <td><span class="tag tag-pass">✓ 放行</span></td>
+          <td><span class="tag tag-pass">✓ 放行</span></td>
+        </tr>
+        <tr>
+          <td>临界点提醒</td><td>别家的词<span class="sub">类型 3 的词，混进了方向本子的规则里</span></td>
+          <td><span class="tag tag-block">✕ 拦下</span></td>
+          <td><span class="tag tag-leak">✓ 放行 ← 漏网</span></td>
+        </tr>
+        <tr>
+          <td><span class="en">garbage</span></td><td>不是词<span class="sub">哪本本子上都没有</span></td>
+          <td><span class="tag tag-block">✕ 拦下</span></td>
+          <td><span class="tag tag-block">✕ 拦下</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="font-size:14.5px;color:var(--muted);margin:12px 0 0">只有中间那一格会变——这就是「缺席的校验更粗」。</p>
+  </section>
+
+  <section class="why" aria-label="取舍">
+    <h2>为什么不把门焊死？</h2>
+    <p>焊窄的办法是有的：本子没带来，直接报错。可那样，子树临时缺席时就不能照常投一票默认值了——「缺席就降级」这条路会整个断掉。</p>
+    <p>所以留一扇宽门：不是词，两道门都进不来，一个也洗不进父节点的词表；别家的词，等子树在场的那天，自然会撞上窄门被拦下。</p>
+  </section>
+
+  <footer>
+    <span class="err">Error: expandRules: "vol" references "garbage" which is not in the union of type enumerations ["多","空","NA","等待","临界点提醒","不能空","不能多","未就绪"] (tally key empty, subtree absent)</span>
+    tests/rule-verify/trade-fixed.js · issue #27 · commit 98b9b83
+  </footer>
+</main>
+</body>
+</html>
