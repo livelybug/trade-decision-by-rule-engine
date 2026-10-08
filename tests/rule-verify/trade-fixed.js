@@ -35,7 +35,8 @@ const { Engine } = require('json-rules-engine')
 // 三文件契约：叶子枚举查 signal-type.json（input 叶子内嵌 type）；计票键逐节点
 // 计算 = 票源枚举并集（叶子 = 自身枚举；已列名子聚合 = derive∪default）。加载期
 // fail-fast（均 throw、报错含指标名）：叶子缺 type / type 不在表内 / signal ∉
-// 枚举；derive/default/decide 引用 ∉ 所在节点计票键。default 必填——机制层零
+// 枚举；derive/default/decide 引用 ∉ 所在节点计票键（计票键为空 = 子树整体缺席
+// 时改对照全枚举并集；缺席子树运行时仍只投 default）。default 必填——机制层零
 // 枚举字面量，全部词汇自文件流入。
 // priority 按深度自动分层 depth×100（条目可手动覆盖）：引擎按 priority 桶高→低
 // 串行求值，故每条 parent→child 边都要求 child.priority > parent.priority，
@@ -66,9 +67,15 @@ function expandRules(reduced, userInput, signalTypes) {
     return out
   }
   const votesOf = node => new Set([...node.derive.map(d => d.signal), node.default])  // 已列名子聚合可投票域 = derive∪default
-  const tallyKey = (name, tally, ref) => {           // 引用 ∉ 计票键 → throw（含指标名）
-    if (!tally.has(ref))
-      throw new Error(`expandRules: "${name}" references ${JSON.stringify(ref)} which is not in its tally key ${JSON.stringify([...tally])}`)
+  const universe = new Set([...signalTypes.values()].flat())  // 声明票域 = 全类型枚举并集（子树缺席、计票键为空时的校验依据）
+  const tallyKey = (name, tally, ref) => {           // 引用 ∉ 计票键 → throw（含指标名）；空键节点改对照全枚举并集——
+    const absent = tally.size === 0                  // 缺席子树的 derive∪default 仍并入父键，未校验引用不得由此洗白
+    const domain = absent ? universe : tally
+    if (domain.has(ref)) return
+    const inWhat = absent
+      ? `the union of type enumerations ${JSON.stringify([...universe])} (tally key empty, subtree absent)`
+      : `its tally key ${JSON.stringify([...tally])}`
+    throw new Error(`expandRules: "${name}" references ${JSON.stringify(ref)} which is not in ${inWhat}`)
   }
   function buildNode(rule, path, depth, inputNode) {
     if (rule.name.includes('.')) throw new Error(`expandRules: indicator name "${rule.name}" must not contain '.'`)
@@ -118,13 +125,11 @@ function expandRules(reduced, userInput, signalTypes) {
       }
       tally = union
     }
-    if (tally.size > 0) {                           // 计票键非空即校验（与子树在场与否无关）；空键 = 子树整体缺席，只能投 default
-      for (const d of rule.derive) {
-        tallyKey(rule.name, tally, d.signal)        // 派生票 ∈ 子源并集（同 ADR 0001）
-        if (d.when) for (const w of d.when) tallyKey(rule.name, tally, w.signal)
-      }
-      tallyKey(rule.name, tally, rule.default)
+    for (const d of rule.derive) {                  // 校验无条件：空键节点在 tallyKey 内改对照全枚举并集
+      tallyKey(rule.name, tally, d.signal)          // 派生票 ∈ 子源并集（同 ADR 0001）
+      if (d.when) for (const w of d.when) tallyKey(rule.name, tally, w.signal)
     }
+    tallyKey(rule.name, tally, rule.default)
     const node = { name: rule.name, path, depth, type: 'aggregate', priority,
       default: rule.default, derive: rule.derive, tally: [...tally], sources,
       children: named.map(r => r.name) }

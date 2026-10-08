@@ -1,0 +1,11 @@
+{
+  "signals": {
+    "macd": { "signal": "多", "type": 2 },
+    "rsi":  { "signal": "空", "type": 2 },
+    "boll": {
+      "upper": { "signal": "临界点提醒", "type": 3 },
+      "mid":   { "signal": "多", "type": 2 },
+      "lower": { "signal": "多", "type": 2 }
+    }
+  }
+}
