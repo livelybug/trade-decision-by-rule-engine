@@ -42,11 +42,13 @@ const { Engine } = require('json-rules-engine')
 // 串行求值，故每条 parent→child 边都要求 child.priority > parent.priority，
 // 违反即 throw（含节点名）；另校验名字全局唯一（fact key 会互相覆盖）与禁含
 // '.'（会插进 JSON path 被误解析）。
+// 叶子判定的唯一定义点（展开期 co-walk 与运行期 flattenSignals 共用）：
+// 带字符串 signal 的对象
+const isLeaf = v => v && typeof v === 'object' && typeof v.signal === 'string'
 function expandRules(reduced, userInput, signalTypes) {
   const nodes = []
   const seen = new Set()
   const topPriority = reduced.top.priority ?? 1
-  const isLeaf = v => v && typeof v === 'object' && typeof v.signal === 'string'
   const childInputs = node => node && typeof node === 'object' && !isLeaf(node) ? node : {}
   // 叶子校验 + 枚举查询；三查均 throw 且报错含指标名
   const leafEnum = (leaf, name) => {
@@ -62,13 +64,13 @@ function expandRules(reduced, userInput, signalTypes) {
   // 整子树叶子枚举并集（沿途校验子树内每个叶子）
   const subtreeUnion = (node, name, out = new Set()) => {
     if (!node || typeof node !== 'object') return out
-    if (typeof node.signal === 'string') { for (const s of leafEnum(node, name)) out.add(s); return out }
+    if (isLeaf(node)) { for (const s of leafEnum(node, name)) out.add(s); return out }
     for (const [k, v] of Object.entries(node)) subtreeUnion(v, `${name}.${k}`, out)
     return out
   }
   const votesOf = node => new Set([...node.derive.map(d => d.signal), node.default])  // 已列名子聚合可投票域 = derive∪default
   const universe = new Set([...signalTypes.values()].flat())  // 声明票域 = 全类型枚举并集（子树缺席、计票键为空时的校验依据）
-  const tallyKey = (name, tally, ref) => {           // 引用 ∉ 计票键 → throw（含指标名）；空键节点改对照全枚举并集——
+  const assertInTally = (name, tally, ref) => {       // 引用 ∉ 计票键 → throw（含指标名）；空键节点改对照全枚举并集——
     const absent = tally.size === 0                  // 缺席子树的 derive∪default 仍并入父键，未校验引用不得由此洗白
     const domain = absent ? universe : tally
     if (domain.has(ref)) return
@@ -125,11 +127,11 @@ function expandRules(reduced, userInput, signalTypes) {
       }
       tally = union
     }
-    for (const d of rule.derive) {                  // 校验无条件：空键节点在 tallyKey 内改对照全枚举并集
-      tallyKey(rule.name, tally, d.signal)          // 派生票 ∈ 子源并集（同 ADR 0001）
-      if (d.when) for (const w of d.when) tallyKey(rule.name, tally, w.signal)
+    for (const d of rule.derive) {                  // 校验无条件：空键节点在 assertInTally 内改对照全枚举并集
+      assertInTally(rule.name, tally, d.signal)     // 派生票 ∈ 子源并集（同 ADR 0001）
+      if (d.when) for (const w of d.when) assertInTally(rule.name, tally, w.signal)
     }
-    tallyKey(rule.name, tally, rule.default)
+    assertInTally(rule.name, tally, rule.default)
     const node = { name: rule.name, path, depth, type: 'aggregate', priority,
       default: rule.default, derive: rule.derive, tally: [...tally], sources,
       children: named.map(r => r.name) }
@@ -155,10 +157,10 @@ function expandRules(reduced, userInput, signalTypes) {
     throw new Error('expandRules: top is missing "default"')
   const topTally = new Set([...directs.flatMap(d => d.signals), ...aggregates.flatMap(a => [...votesOf(a)])])
   for (const [i, dec] of reduced.top.decide.entries()) {  // 派发动作本身也 ∈ 顶层计票键（#28），报错定位到条目
-    tallyKey(`top.decide[${i}]`, topTally, dec.signal)
-    for (const w of dec.when) tallyKey('top', topTally, w.signal)
+    assertInTally(`top.decide[${i}]`, topTally, dec.signal)
+    for (const w of dec.when) assertInTally('top', topTally, w.signal)
   }
-  tallyKey('top', topTally, reduced.top.default)
+  assertInTally('top', topTally, reduced.top.default)
   return {
     directs,
     nodes,
@@ -177,7 +179,7 @@ function expandRules(reduced, userInput, signalTypes) {
 // ═════════ 2. 固定件 A：signal-tally fact（解析 + 计数，返回 tally 对象）═════════
 function flattenSignals(node, out = []) {          // 递归展平任意嵌套的子指标组
   if (!node || typeof node !== 'object') return out
-  if (typeof node.signal === 'string') { out.push(node.signal); return out }
+  if (isLeaf(node)) { out.push(node.signal); return out }
   for (const v of Object.values(node)) flattenSignals(v, out)
   return out
 }
@@ -210,36 +212,33 @@ function registerSuccessHandler(engine) {
 }
 // ═════════ 4. 装载器：节点表 → 规则（一次性，通用）═════════
 function buildRules(engine, cfg) {
+  // 计票条件的唯一构造点（derive 与 top.decide 同构）：某信号计数 vs 阈值
+  const tallyCondition = (sources, all) => w => ({
+    fact: 'signal-tally',
+    params: { sources, all },                     // 计票键逐节点：票源枚举并集；同一 sources 引用 → 同组条件共享缓存
+    path: `$.${w.signal}`,                        // ★ 从 tally 对象取该信号计数
+    operator: w.operator,
+    value: w.value,
+  })
   // 聚合节点（任意深度）的派生规则：priority = 节点 priority，越深越先跑
   for (const node of cfg.nodes) {
-    const sources = node.sources                  // 同一引用 → 同组条件共享缓存
+    const condition = tallyCondition(node.sources, node.tally)
     for (const d of node.derive) {
       engine.addRule({
         name: `${node.name}-derive-${d.signal}`,
         priority: node.priority,
-        conditions: { all: (d.when || [d]).map(w => ({   // when: 多条件 AND（同 top.decide）；缺省 = 单条件 {operator, value}
-          fact: 'signal-tally',
-          params: { sources, all: node.tally },    // 计票键逐节点：票源枚举并集
-          path: `$.${w.signal}`,                    // ★ 从 tally 对象取该信号计数
-          operator: w.operator,
-          value: w.value,
-        }))},
+        conditions: { all: (d.when || [d]).map(condition) },  // when: 多条件 AND（同 top.decide）；缺省 = 单条件 {operator, value}
         event: { type: 'derived', params: { indicator: node.name, signal: d.signal } },
       })
     }
   }
   // 根（top）的决策规则：priority = top.priority，最后跑
+  const topCondition = tallyCondition(cfg.top.sources, cfg.top.tally)
   for (const dec of cfg.top.decide) {
     engine.addRule({
       name: `top-${dec.signal}`,
       priority: cfg.top.priority,
-      conditions: { all: dec.when.map(w => ({
-        fact: 'signal-tally',
-        params: { sources: cfg.top.sources, all: cfg.top.tally },
-        path: `$.${w.signal}`,
-        operator: w.operator,
-        value: w.value,
-      }))},
+      conditions: { all: dec.when.map(topCondition) },
       event: { type: 'trade', params: { action: dec.signal } },
     })
   }
