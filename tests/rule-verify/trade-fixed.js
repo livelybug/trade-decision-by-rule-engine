@@ -245,25 +245,26 @@ function buildRules(engine, cfg) {
   }
 }
 // ═════════ 5. 运行 + 嵌套镜像输出 ═══════
+const defaultInput = {                                // 零参运行的内置示例输入（argv[2] 缺省时）
+  signals: {
+    macd: { signal: '多', type: 2 },
+    rsi:  { signal: '空', type: 2 },
+    boll: {
+      upper: { signal: '临界点提醒', type: 3 },
+      mid:   { signal: '多', type: 2 },
+      lower: { signal: '多', type: 2 },
+    },
+    vol: {
+      obv: { signal: '多', type: 2 },
+      vr:  { signal: '多', type: 2 },
+      mfi: { signal: '等待', type: 5 },              // 过滤型：投不出方向票
+    },
+  },
+}
 async function main() {
   const userInput = process.argv[2]
     ? JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
-    : {
-        signals: {
-          macd: { signal: '多', type: 2 },
-          rsi:  { signal: '空', type: 2 },
-          boll: {
-            upper: { signal: '临界点提醒', type: 3 },
-            mid:   { signal: '多', type: 2 },
-            lower: { signal: '多', type: 2 },
-          },
-          vol: {
-            obv: { signal: '多', type: 2 },
-            vr:  { signal: '多', type: 2 },
-            mfi: { signal: '等待', type: 5 },      // 过滤型：投不出方向票
-          },
-        },
-      }
+    : defaultInput
   const reduced = JSON.parse(fs.readFileSync(process.argv[3] || `${__dirname}/rules.json`, 'utf8'))
   const signalTypes = new Map(                     // type → 枚举（signal-type.json 转写）
     JSON.parse(fs.readFileSync(process.argv[4] || `${__dirname}/signal-type.json`, 'utf8'))
@@ -296,4 +297,6 @@ async function main() {
   console.log(JSON.stringify(tree, null, 2))
   return tree
 }
-main()
+if (require.main === module) main()
+
+module.exports = { expandRules, buildRules, defaultInput }  // 供 trade-fixed.test.js 结构级回归
