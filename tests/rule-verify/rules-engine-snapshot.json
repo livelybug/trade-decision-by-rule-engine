@@ -1,0 +1,338 @@
+[
+  {
+    "conditions": {
+      "priority": 1,
+      "all": [
+        {
+          "operator": "greaterThanInclusive",
+          "value": 2,
+          "fact": "signal-tally",
+          "params": {
+            "sources": [
+              {
+                "path": "$.signals.boll",
+                "group": true
+              }
+            ],
+            "all": [
+              "临界点提醒",
+              "NA",
+              "多",
+              "空",
+              "等待"
+            ]
+          },
+          "path": "$.多"
+        }
+      ]
+    },
+    "priority": 100,
+    "event": {
+      "type": "derived",
+      "params": {
+        "indicator": "boll",
+        "signal": "多"
+      }
+    },
+    "name": "boll-derive-多"
+  },
+  {
+    "conditions": {
+      "priority": 1,
+      "all": [
+        {
+          "operator": "greaterThanInclusive",
+          "value": 2,
+          "fact": "signal-tally",
+          "params": {
+            "sources": [
+              {
+                "path": "$.signals.boll",
+                "group": true
+              }
+            ],
+            "all": [
+              "临界点提醒",
+              "NA",
+              "多",
+              "空",
+              "等待"
+            ]
+          },
+          "path": "$.空"
+        }
+      ]
+    },
+    "priority": 100,
+    "event": {
+      "type": "derived",
+      "params": {
+        "indicator": "boll",
+        "signal": "空"
+      }
+    },
+    "name": "boll-derive-空"
+  },
+  {
+    "conditions": {
+      "priority": 1,
+      "all": [
+        {
+          "operator": "equal",
+          "value": 2,
+          "fact": "signal-tally",
+          "params": {
+            "sources": [
+              {
+                "path": "$.signals.vol",
+                "group": true
+              }
+            ],
+            "all": [
+              "多",
+              "空",
+              "NA",
+              "等待"
+            ]
+          },
+          "path": "$.多"
+        },
+        {
+          "operator": "equal",
+          "value": 0,
+          "fact": "signal-tally",
+          "params": {
+            "sources": [
+              {
+                "path": "$.signals.vol",
+                "group": true
+              }
+            ],
+            "all": [
+              "多",
+              "空",
+              "NA",
+              "等待"
+            ]
+          },
+          "path": "$.等待"
+        }
+      ]
+    },
+    "priority": 100,
+    "event": {
+      "type": "derived",
+      "params": {
+        "indicator": "vol",
+        "signal": "多"
+      }
+    },
+    "name": "vol-derive-多"
+  },
+  {
+    "conditions": {
+      "priority": 1,
+      "all": [
+        {
+          "operator": "equal",
+          "value": 2,
+          "fact": "signal-tally",
+          "params": {
+            "sources": [
+              {
+                "path": "$.signals.vol",
+                "group": true
+              }
+            ],
+            "all": [
+              "多",
+              "空",
+              "NA",
+              "等待"
+            ]
+          },
+          "path": "$.空"
+        },
+        {
+          "operator": "equal",
+          "value": 0,
+          "fact": "signal-tally",
+          "params": {
+            "sources": [
+              {
+                "path": "$.signals.vol",
+                "group": true
+              }
+            ],
+            "all": [
+              "多",
+              "空",
+              "NA",
+              "等待"
+            ]
+          },
+          "path": "$.等待"
+        }
+      ]
+    },
+    "priority": 100,
+    "event": {
+      "type": "derived",
+      "params": {
+        "indicator": "vol",
+        "signal": "空"
+      }
+    },
+    "name": "vol-derive-空"
+  },
+  {
+    "conditions": {
+      "priority": 1,
+      "all": [
+        {
+          "operator": "greaterThanInclusive",
+          "value": 2,
+          "fact": "signal-tally",
+          "params": {
+            "sources": [
+              {
+                "path": "$.signals.macd.signal"
+              },
+              {
+                "path": "$.signals.rsi.signal"
+              },
+              {
+                "indicator": "boll",
+                "default": "等待"
+              },
+              {
+                "indicator": "vol",
+                "default": "等待"
+              }
+            ],
+            "all": [
+              "多",
+              "空",
+              "NA",
+              "等待"
+            ]
+          },
+          "path": "$.多"
+        },
+        {
+          "operator": "equal",
+          "value": 0,
+          "fact": "signal-tally",
+          "params": {
+            "sources": [
+              {
+                "path": "$.signals.macd.signal"
+              },
+              {
+                "path": "$.signals.rsi.signal"
+              },
+              {
+                "indicator": "boll",
+                "default": "等待"
+              },
+              {
+                "indicator": "vol",
+                "default": "等待"
+              }
+            ],
+            "all": [
+              "多",
+              "空",
+              "NA",
+              "等待"
+            ]
+          },
+          "path": "$.空"
+        }
+      ]
+    },
+    "priority": 1,
+    "event": {
+      "type": "trade",
+      "params": {
+        "action": "多"
+      }
+    },
+    "name": "top-多"
+  },
+  {
+    "conditions": {
+      "priority": 1,
+      "all": [
+        {
+          "operator": "greaterThanInclusive",
+          "value": 2,
+          "fact": "signal-tally",
+          "params": {
+            "sources": [
+              {
+                "path": "$.signals.macd.signal"
+              },
+              {
+                "path": "$.signals.rsi.signal"
+              },
+              {
+                "indicator": "boll",
+                "default": "等待"
+              },
+              {
+                "indicator": "vol",
+                "default": "等待"
+              }
+            ],
+            "all": [
+              "多",
+              "空",
+              "NA",
+              "等待"
+            ]
+          },
+          "path": "$.空"
+        },
+        {
+          "operator": "equal",
+          "value": 0,
+          "fact": "signal-tally",
+          "params": {
+            "sources": [
+              {
+                "path": "$.signals.macd.signal"
+              },
+              {
+                "path": "$.signals.rsi.signal"
+              },
+              {
+                "indicator": "boll",
+                "default": "等待"
+              },
+              {
+                "indicator": "vol",
+                "default": "等待"
+              }
+            ],
+            "all": [
+              "多",
+              "空",
+              "NA",
+              "等待"
+            ]
+          },
+          "path": "$.多"
+        }
+      ]
+    },
+    "priority": 1,
+    "event": {
+      "type": "trade",
+      "params": {
+        "action": "空"
+      }
+    },
+    "name": "top-空"
+  }
+]
