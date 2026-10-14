@@ -1,5 +1,4 @@
 {
-  "signalKinds": ["long", "short", "wait"],
   "indicators": [
     {
       "name": "mom", "default": "wait",

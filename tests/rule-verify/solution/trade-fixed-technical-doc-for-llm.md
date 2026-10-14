@@ -37,7 +37,7 @@ overall 是 wait 而非 long：top-long 要求 `long ≥ 2 且 short = 0`，而 
 
 ```text
 signal-tally(params = { sources, all }) → { long: n, short: n, wait: n }
-  tally 先按 all(signalKinds) 全部置 0                        # 防 path 取到 undefined
+  tally 先按 all（该节点计票键 = 票源枚举并集）全部置 0      # 防 path 取到 undefined
   对每个 source 并行（Promise.all）：
     {indicator, default} → factValue("<indicator>-signal")，throw 则 default  # 子聚合派生票
     {path}               → factValue("userInput", null, path)                 # 直属叶子票
@@ -67,11 +67,11 @@ signal-tally(params = { sources, all }) → { long: n, short: n, wait: n }
 
 **为什么**：子聚合"恰好一票"要进入父的 tally，父必须能按名读到它；这是引擎官方的 rule-chaining 模式（旧名 `addRuntimeFact` 已 deprecated）。
 
-**方案**：全局唯一 `engine.on('success')`，`event.type === 'derived'` 时 `almanac.addFact("<indicator>-signal", signal)`。兜底链：派生规则全未命中 → fact 从未写入 → 父 tally 里 `factValue` throw → catch → 投 default。default 在展开期已补全（`r.default || 'wait'`），引用处免回退。
+**方案**：全局唯一 `engine.on('success')`，`event.type === 'derived'` 时 `almanac.addFact("<indicator>-signal", signal)`。兜底链：派生规则全未命中 → fact 从未写入 → 父 tally 里 `factValue` throw → catch → 投 default。default 必填、无内置回退（ADR 0002，加载期校验），引用处免回退。
 
 ### 2.4 signal-tally：一次计算、多处复用（性能核心）
 
-- **pre-zero**：tally 先按 signalKinds 全部置 0——否则 `path: $.wait` 在无 wait 票时取到 undefined，operator 比较静默 false，规则"莫名"不命中且无任何报错。
+- **pre-zero**：tally 先按该节点计票键（票源枚举并集）全部置 0——否则 `path: $.wait` 在无 wait 票时取到 undefined，operator 比较静默 false，规则"莫名"不命中且无任何报错。
 - **cache: true**：fact 缓存按 params 取键；同一节点的 N 条 derive 规则传的是**同一个 `sources` 引用** → N 条规则共享一次计票。全引擎计票次数 = 节点数（+top 一次），与 derive 条数无关。
 - **Promise.all** 并行解析各票源。
 - **未知信号也计数**（`tally[s] ?? 0` 后 +1）：不丢票，只是没有规则引用它——效果是稀释多数，宁可保守。

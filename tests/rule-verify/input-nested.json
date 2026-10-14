@@ -1,12 +1,12 @@
 {
   "signals": {
-    "macd": { "signal": "long" },
-    "rsi":  { "signal": "short" },
+    "macd": { "signal": "long", "type": 2 },
+    "rsi":  { "signal": "short", "type": 2 },
     "boll": {
-      "mid":   { "signal": "long" },
-      "speed": { "fast": { "signal": "long" }, "slow": { "signal": "long" } },
-      "range": { "high": { "signal": "long" }, "low":  { "signal": "wait" } }
+      "mid":   { "signal": "long", "type": 2 },
+      "speed": { "fast": { "signal": "long", "type": 2 }, "slow": { "signal": "long", "type": 2 } },
+      "range": { "high": { "signal": "long", "type": 2 }, "low":  { "signal": "wait", "type": 2 } }
     },
-    "vol": { "obv": { "signal": "long" }, "vr": { "signal": "long" } }
+    "vol": { "obv": { "signal": "long", "type": 2 }, "vr": { "signal": "long", "type": 2 } }
   }
 }

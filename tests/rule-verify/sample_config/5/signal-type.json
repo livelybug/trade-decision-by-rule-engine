@@ -1,0 +1,8 @@
+[
+  { "type": 1, "signals": [] },
+  { "type": 2, "signals": ["多", "空", "NA", "等待"] },
+  { "type": 3, "signals": ["临界点提醒", "NA"] },
+  { "type": 4, "signals": ["不能空", "不能多", "NA", "等待"] },
+  { "type": 5, "signals": ["NA", "等待"] },
+  { "type": 6, "signals": ["NA", "未就绪"] }
+]

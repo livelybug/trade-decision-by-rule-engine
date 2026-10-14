@@ -569,12 +569,12 @@ userInput (嵌套)
 const { Engine } = require('json-rules-engine')
 // ═════════ 1. 策略配置（可整体移入 indicators.json）═════════
 const config = {
-  signalKinds: ['long', 'short', 'wait'],   // 已知信号种类：tally 先置零用
   indicators: [
     { name: 'macd', type: 'direct', path: '$.signals.macd.signal' },
     { name: 'rsi',  type: 'direct', path: '$.signals.rsi.signal'  },
     {
       name: 'boll', type: 'aggregate', path: '$.signals.boll', default: 'wait',
+      tally: ['long', 'short', 'wait'],   // 该节点计票键（票源枚举并集）：tally 先置零用
       derive: [
         { signal: 'long',  operator: 'greaterThanInclusive', value: 2 }, // 3 选 2
         { signal: 'short', operator: 'greaterThanInclusive', value: 2 },
@@ -582,6 +582,7 @@ const config = {
     },
     {
       name: 'vol', type: 'aggregate', path: '$.signals.vol', default: 'wait',
+      tally: ['long', 'short', 'wait'],
       derive: [
         { signal: 'long',  operator: 'equal', value: 2 },                // 全票通过
         { signal: 'short', operator: 'equal', value: 2 },
@@ -590,6 +591,7 @@ const config = {
   ],
   top: {
     default: 'wait',
+    tally: ['long', 'short', 'wait'],
     sources: [
       { path: '$.signals.macd.signal' },   // 用户直输 → path
       { path: '$.signals.rsi.signal'  },
@@ -654,7 +656,7 @@ function buildRules(engine, cfg) {
         priority: 100,
         conditions: { all: [{
           fact: 'signal-tally',
-          params: { sources, all: cfg.signalKinds },
+          params: { sources, all: ind.tally },
           path: `$.${d.signal}`,                       // ★ 从 tally 对象取该信号计数
           operator: d.operator,
           value: d.value,
@@ -670,7 +672,7 @@ function buildRules(engine, cfg) {
       priority: 1,
       conditions: { all: dec.when.map(w => ({
         fact: 'signal-tally',
-        params: { sources: cfg.top.sources, all: cfg.signalKinds },
+        params: { sources: cfg.top.sources, all: cfg.top.tally },
         path: `$.${w.signal}`,
         operator: w.operator,
         value: w.value,
