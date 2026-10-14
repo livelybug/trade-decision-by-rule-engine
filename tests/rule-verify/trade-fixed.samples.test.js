@@ -1,0 +1,41 @@
+// trade-fixed.samples.test.js — 样例全量回归：把 README「Expected outputs」的每次
+// 配对（cases 2–9 + sample_config/5）实跑一遍，stdout 逐字节断言。样例 JSON 漂移
+// 或机制改动破坏样例，皆在此炸出并定位到具体 case。期望输出与 README 同步维护
+// （README 是文档源，本文件是其可执行锚）；脚本默认三件套（rules.json + 内置输入 +
+// signal-type.json）由 trade-fixed.test.js 端到端覆盖，此处不重复。
+const test = require('node:test')
+const assert = require('node:assert')
+const { execFile } = require('node:child_process')
+const { promisify } = require('node:util')
+
+const run = promisify(execFile)
+const j = o => JSON.stringify(o, null, 2) + '\n'
+// [名称, CLI 参数, 期望输出] —— 与 README cases 2–9 / sample_config/5 一一对应
+const cases = [
+  ['case 2：input-rsi-long + rules-legacy', ['input-rsi-long.json', 'rules-legacy.json', 'signal-type-legacy.json'],
+    { macd: 'long', rsi: 'long', boll: 'long', vol: 'long', overall: 'long' }],
+  ['case 3：input-timing-probe + rules-legacy', ['input-timing-probe.json', 'rules-legacy.json', 'signal-type-legacy.json'],
+    { macd: 'wait', rsi: 'wait', boll: 'long', vol: 'long', overall: 'long' }],
+  ['case 4：input-nested + rules-nested', ['input-nested.json', 'rules-nested.json', 'signal-type-legacy.json'],
+    { macd: 'long', rsi: 'short', boll: { signal: 'long', speed: 'long', range: 'wait' }, vol: 'long', overall: 'wait' }],
+  ['case 5：input-nested-timing-probe + rules-nested', ['input-nested-timing-probe.json', 'rules-nested.json', 'signal-type-legacy.json'],
+    { macd: 'wait', rsi: 'wait', boll: { signal: 'long', speed: 'long', range: 'long' }, vol: 'long', overall: 'long' }],
+  ['case 6：input-nested-missing + rules-nested', ['input-nested-missing.json', 'rules-nested.json', 'signal-type-legacy.json'],
+    { macd: 'long', rsi: 'long', boll: { signal: 'long', speed: 'long', range: 'wait' }, vol: 'long', overall: 'long' }],
+  ['case 7：input-rsi-long + rules-nested', ['input-rsi-long.json', 'rules-nested.json', 'signal-type-legacy.json'],
+    { macd: 'long', rsi: 'long', boll: { signal: 'long', speed: 'wait', range: 'wait' }, vol: 'long', overall: 'long' }],
+  ['case 8：sample_config/3', ['sample_config/3/input.json', 'sample_config/3/rules.json', 'sample_config/3/signal-type.json'],
+    { macd: 'long', rsi: 'long', mom: { signal: 'long', trend: 'long', momentum: 'wait' }, overall: 'long' }],
+  ['case 9：sample_config/4', ['sample_config/4/input.json', 'sample_config/4/rules.json', 'sample_config/4/signal-type.json'],
+    { macd: 'long', boll: { signal: 'wait', speed: { signal: 'long', band: 'long' } }, vol: 'long', overall: 'long' }],
+  ['case 10：sample_config/5（FRD 转写）', ['sample_config/5/input.json', 'sample_config/5/rules.json', 'sample_config/5/signal-type.json'],
+    { 'EMA89 + DKX': '空', 'HHHL / LHLL': '多', '连续 4 根同向线': '临界点提醒', 'Dows 123': '空',
+      'MAs flatten or oscillate no trade': '等待', 'HTF(+1) MAs flatten or oscillate no trade': '等待',
+      'S&R(支撑阻力)': 'NA', 'Forecast': '未就绪', 'overall': '等待' }],
+]
+for (const [name, args, expected] of cases) {
+  test(`样例 e2e：${name}`, async () => {
+    const { stdout } = await run(process.execPath, ['trade-fixed.js', ...args], { cwd: __dirname })
+    assert.equal(stdout, j(expected))
+  })
+}
