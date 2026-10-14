@@ -209,7 +209,7 @@ engine.addFact('indicator-signals', async (params, almanac) => {
   for (const ind of config.indicators) {
     if (ind.type === 'aggregate') {
       try { out[ind.name] = await almanac.factValue(`${ind.name}-signal`) }
-      catch { out[ind.name] = ind.default || 'wait' } // 无派生规则命中 → 兜底
+      catch { out[ind.name] = ind.default } // 无派生规则命中 → 兜底
     } else {
       out[ind.name] = await almanac.factValue('userInput', null, ind.path)
     }
@@ -288,7 +288,7 @@ for (const dec of config.top.decide) {
 - `boll` 是“≥2 多数投票”、`vol` 是“全票（`eq: 2`）”——同一种模式表达不同算法，改 JSON 即改算法。
 ## 运行与推演
 ```js
-const { events } = await engine.run(userInput)
+const { events } = await engine.run({ userInput })
 const trade = events.find(e => e.type === 'trade')
 console.log(trade ? trade.params.action : config.top.default)
 ```
@@ -329,7 +329,7 @@ engine.addFact('count-signal', async (params, almanac) => {
   const batches = await Promise.all(params.sources.map(async src => {
     if (src.indicator) {
       try { return [await almanac.factValue(`${src.indicator}-signal`)] }
-      catch { return [src.default ?? 'wait'] }          // 派生规则全未命中 → 兜底
+      catch { return [src.default] }          // 派生规则全未命中 → 兜底（default 必填）
     }
     const v = await almanac.factValue('userInput', null, src.path)
     return src.group                                   // 整组 → 展开所有 .signal
@@ -439,7 +439,7 @@ engine.addFact('signal-tally', async (params, almanac) => {
   const batches = await Promise.all(params.sources.map(async src => {
     if (src.indicator) {
       try { return [await almanac.factValue(`${src.indicator}-signal`)] }
-      catch { return [src.default ?? 'wait'] }
+      catch { return [src.default] }
     }
     const v = await almanac.factValue('userInput', null, src.path)
     return src.group
@@ -624,7 +624,7 @@ function registerTallyFact(engine) {
     const batches = await Promise.all(params.sources.map(async src => {
       if (src.indicator) {                         // 引用派生 fact
         try { return [await almanac.factValue(`${src.indicator}-signal`)] }
-        catch { return [src.default || 'wait'] }   // 派生规则全未命中 → 兜底
+        catch { return [src.default] }   // 派生规则全未命中 → 兜底（default 必填，无内置回退）
       }
       const v = await almanac.factValue('userInput', null, src.path)
       return src.group ? flattenSignals(v) : [v]   // group: 整组子指标 → 递归展平
@@ -702,13 +702,13 @@ async function main() {
   registerTallyFact(engine)
   registerSuccessHandler(engine)
   buildRules(engine, config)
-  const { events, almanac } = await engine.run(userInput)
+  const { events, almanac } = await engine.run({ userInput })   // run() 按顶层 key 注册 fact，须带花括号
   // 扁平化：每个一级指标一个值
   const flat = {}
   for (const ind of config.indicators) {
     if (ind.type === 'aggregate') {
       try { flat[ind.name] = await almanac.factValue(`${ind.name}-signal`) }
-      catch { flat[ind.name] = ind.default || 'wait' }   // 未派生 → 默认值
+      catch { flat[ind.name] = ind.default }   // 未派生 → 默认值（default 必填）
     } else {
       flat[ind.name] = await almanac.factValue('userInput', null, ind.path)
     }
