@@ -1,0 +1,175 @@
+{
+  "directs": [
+    {
+      "name": "macd",
+      "type": "direct",
+      "signalType": 2,
+      "signals": [
+        "多",
+        "空",
+        "NA",
+        "等待"
+      ],
+      "path": "$.signals.macd.signal"
+    },
+    {
+      "name": "rsi",
+      "type": "direct",
+      "signalType": 2,
+      "signals": [
+        "多",
+        "空",
+        "NA",
+        "等待"
+      ],
+      "path": "$.signals.rsi.signal"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "boll",
+      "path": "$.signals.boll",
+      "depth": 1,
+      "type": "aggregate",
+      "priority": 100,
+      "default": "等待",
+      "derive": [
+        {
+          "signal": "多",
+          "operator": "greaterThanInclusive",
+          "value": 2
+        },
+        {
+          "signal": "空",
+          "operator": "greaterThanInclusive",
+          "value": 2
+        }
+      ],
+      "tally": [
+        "临界点提醒",
+        "NA",
+        "多",
+        "空",
+        "等待"
+      ],
+      "sources": [
+        {
+          "path": "$.signals.boll",
+          "group": true
+        }
+      ],
+      "children": []
+    },
+    {
+      "name": "vol",
+      "path": "$.signals.vol",
+      "depth": 1,
+      "type": "aggregate",
+      "priority": 100,
+      "default": "等待",
+      "derive": [
+        {
+          "signal": "多",
+          "when": [
+            {
+              "signal": "多",
+              "operator": "equal",
+              "value": 2
+            },
+            {
+              "signal": "等待",
+              "operator": "equal",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "signal": "空",
+          "when": [
+            {
+              "signal": "空",
+              "operator": "equal",
+              "value": 2
+            },
+            {
+              "signal": "等待",
+              "operator": "equal",
+              "value": 0
+            }
+          ]
+        }
+      ],
+      "tally": [
+        "多",
+        "空",
+        "NA",
+        "等待"
+      ],
+      "sources": [
+        {
+          "path": "$.signals.vol",
+          "group": true
+        }
+      ],
+      "children": []
+    }
+  ],
+  "top": {
+    "priority": 1,
+    "default": "等待",
+    "tally": [
+      "多",
+      "空",
+      "NA",
+      "等待"
+    ],
+    "decide": [
+      {
+        "signal": "多",
+        "when": [
+          {
+            "signal": "多",
+            "operator": "greaterThanInclusive",
+            "value": 2
+          },
+          {
+            "signal": "空",
+            "operator": "equal",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "signal": "空",
+        "when": [
+          {
+            "signal": "空",
+            "operator": "greaterThanInclusive",
+            "value": 2
+          },
+          {
+            "signal": "多",
+            "operator": "equal",
+            "value": 0
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "path": "$.signals.macd.signal"
+      },
+      {
+        "path": "$.signals.rsi.signal"
+      },
+      {
+        "indicator": "boll",
+        "default": "等待"
+      },
+      {
+        "indicator": "vol",
+        "default": "等待"
+      }
+    ]
+  }
+}

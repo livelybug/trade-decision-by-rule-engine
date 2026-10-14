@@ -1,16 +1,16 @@
 {
   "signals": {
-    "macd": { "signal": "long" },
-    "rsi":  { "signal": "long" },
+    "macd": { "signal": "long", "type": 2 },
+    "rsi":  { "signal": "long", "type": 2 },
     "mom": {
-      "mid": { "signal": "long" },
+      "mid": { "signal": "long", "type": 2 },
       "trend": {
-        "ema": { "signal": "long" },
-        "sma": { "signal": "long" }
+        "ema": { "signal": "long", "type": 2 },
+        "sma": { "signal": "long", "type": 2 }
       },
       "momentum": {
-        "roc":  { "signal": "long" },
-        "kama": { "signal": "wait" }
+        "roc":  { "signal": "long", "type": 2 },
+        "kama": { "signal": "wait", "type": 2 }
       }
     }
   }

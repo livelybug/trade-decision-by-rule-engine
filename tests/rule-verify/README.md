@@ -20,16 +20,12 @@ node trade-fixed.js "" rules.json signal-type.json   # all three explicit ("" �
 ```
 
 Three-file contract (ADR 0002): input leaves embed their signal type
-(`{"signal": "多", "type": 2}`); `rules.json` carries no `signalKinds`;
+(`{"signal": "多", "type": 2}`); rules files carry no signal vocabulary;
 `signal-type.json` — a JSON transcription of
 `docs/FRD/sample-data/signal-type.yaml` (descriptions dropped), one copy per
-sample directory — supplies each type's enumeration.
-
-> **Migration status**: only the script-default set (`rules.json`, the
-> built-in input, `signal-type.json` next to the script) speaks the
-> three-file contract. `input-*.json`, `rules-nested.json`, and
-> `sample_config/3,4` are still old-format (no leaf `type`, top-level
-> `signalKinds`) and fail fast until migrated (follow-up issue).
+sample directory — supplies each type's enumeration. The legacy samples
+(`long`/`short`/`wait` values, not in the FRD enumeration) pair with
+`signal-type-legacy.json`, their companion table.
 
 ## Expected outputs
 
@@ -52,13 +48,8 @@ with the others at top, so the conflict rule applies and `overall` degrades to
 }
 ```
 
-Cases 2–9 below still reference old-format files (`input-*.json`,
-`rules-nested.json`, `sample_config/`) — pending migration to the three-file
-contract; running them against the new script fails fast. They are kept as
-the specification for the follow-up.
-
-**2. `input-rsi-long.json`** (all four indicators agree, so the conflict rule
-doesn't block):
+**2. `input-rsi-long.json` + `rules-legacy.json` + `signal-type-legacy.json`**
+(all four indicators agree, so the conflict rule doesn't block):
 
 ```json
 {
@@ -70,7 +61,8 @@ doesn't block):
 }
 ```
 
-**3. `input-timing-probe.json`** (`macd`/`rsi = wait`; `boll` = 2-of-3 long, `vol` = 2-of-2 long):
+**3. `input-timing-probe.json` + `rules-legacy.json` + `signal-type-legacy.json`**
+(`macd`/`rsi = wait`; `boll` = 2-of-3 long, `vol` = 2-of-2 long):
 
 ```json
 {
@@ -90,7 +82,8 @@ priority-1 top rules see those facts when tallying (top tally `{long: 2, short: 
 first, each bucket fully completing before the next starts, so this ordering is
 guaranteed by the API.
 
-**4. `input-nested.json` + `rules-nested.json`** (three levels: `boll` →
+**4. `input-nested.json` + `rules-nested.json` + `signal-type-legacy.json`**
+(three levels: `boll` →
 `speed{fast,slow}` + `range{high,low}` plus one direct leaf `mid`. `speed` = 2-of-2
 long; `range` = 1 long / 1 wait → no consensus → `wait`; `boll` tallies its direct
 leaf + one vote from each child = `{long: 2, wait: 1}` → long. `rsi = short`
@@ -110,7 +103,8 @@ conflicts, so `overall: wait`):
 }
 ```
 
-**5. `input-nested-timing-probe.json` + `rules-nested.json`** (depth version of the
+**5. `input-nested-timing-probe.json` + `rules-nested.json` +
+`signal-type-legacy.json`** (depth version of the
 timing probe: `macd`/`rsi` and `boll`'s direct leaf are `wait`, so `boll` only
 reaches `long: 2` if both child votes — `speed`, `range` — were already derived.
 That is exactly the depth-200 bucket completing before `boll`'s depth-100 tally):
@@ -132,7 +126,8 @@ That is exactly the depth-200 bucket completing before `boll`'s depth-100 tally)
 If the depth ordering broke, the child refs would fall back to `wait`,
 `boll`'s tally would be `{wait: 3}`, and `boll`/`overall` would both be `wait`.
 
-**6. `input-nested-missing.json` + `rules-nested.json`** (the rules list `range`
+**6. `input-nested-missing.json` + `rules-nested.json` +
+`signal-type-legacy.json`** (the rules list `range`
 under `boll` but the input omits it: the node is kept, its tally is all zeros, no
 derive rule fires, and it degrades to its `default` — both as `boll`'s vote and in
 the output):
@@ -151,22 +146,23 @@ the output):
 }
 ```
 
-**7. Built-in default input + `rules-nested.json`** (`boll`'s input has no
-`speed`/`range`, so both degrade to `wait` votes, while the unnamed leaves
+**7. `input-rsi-long.json` + `rules-nested.json` + `signal-type-legacy.json`**
+(the rules declare `boll` sub-aggregates `speed`/`range` that this flat input
+lacks, so both degrade to `wait` votes, while the unnamed leaves
 `upper`/`mid`/`lower` still count individually: boll tally `{long: 2, wait: 3}`
-→ long):
+→ long; all four indicators agree → overall long):
 
 ```json
 {
   "macd": "long",
-  "rsi": "short",
+  "rsi": "long",
   "boll": {
     "signal": "long",
     "speed": "wait",
     "range": "wait"
   },
   "vol": "long",
-  "overall": "wait"
+  "overall": "long"
 }
 ```
 
@@ -314,9 +310,9 @@ cannot be inferred from the input:
 - `top.default` — `overall` value when no decide rule matches
 - every `default` (aggregates, sub-aggregates, `top`) is **required** — the
   code carries no enumeration literals, so there is no built-in fallback value
-- `signalKinds` is gone: each node's tally key is derived from the leaves'
-  `type` via `signal-type.json` (third CLI arg, default `signal-type.json`
-  next to the script)
+- each node's tally key is derived from the leaves' `type` via
+  `signal-type.json` (third CLI arg, default `signal-type.json` next to the
+  script)
 
 At startup `trade-fixed.js` expands this into the full config:
 
@@ -376,8 +372,8 @@ whose enumeration in `signal-type.json` defines what it may vote:
 }
 ```
 
-Groups can nest arbitrarily deep. Combined with nested rules (a migrated
-`rules-nested.json`, see the migration note above), inner groups become
+Groups can nest arbitrarily deep. Combined with nested rules
+(`rules-nested.json`), inner groups become
 sub-aggregates: `boll`'s `speed`/`range` each derive their own vote first,
 then cast exactly one vote each in `boll`'s tally (while the direct leaf
 `mid` counts individually):

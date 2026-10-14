@@ -1,22 +1,25 @@
 // trade-fixed.test.js — #30 内部清理的行为锚点：先于清理落地，清理后必须原样通过。
 // 四层钉住（对应清理的三处 seam + 端到端）：
-//   1. expandRules(默认三件套) ≡ rules-expanded.json —— 节点表/计票键/sources
-//      逐字段（叶子判定 subtreeUnion/isLeaf 的行为面）
+//   1. expandRules(默认三件套) ≡ rules-expanded-snapshot.json —— 节点表/计票键/
+//      sources 逐字段（叶子判定 subtreeUnion/isLeaf 的行为面）
 //   2. buildRules 装载后 engine.rules 快照 ≡ rules-engine-snapshot.json —— derive
 //      与 top.decide 的条件构造（fact/params/path/operator/value 逐字段）
 //   3. 计票键引用断言：引用 ∉ 键 → throw 含指标名（复用 failed-config #27/#28
 //      夹具）；空键（子树缺席）→ 改对照全枚举并集，宽门放行不 throw
 //   4. 子进程端到端：零参 / "" rules.json signal-type.json 两种运行 stdout 逐字节
 //      = README 期望输出
-// 快照有意变更时的再生成（在 tests/ 下）：
+// 快照有意变更时的再生成（在 tests/ 下；两份快照均锚定零参默认三件套，与
+// rules-expanded.json 那份每次运行被覆写的 debug dump 无关）：
 //   node -e 'const{Engine}=require("json-rules-engine");const{expandRules,buildRules,
 //   defaultInput}=require("./rule-verify/trade-fixed.js");const fs=require("fs");
 //   const st=new Map(JSON.parse(fs.readFileSync("rule-verify/signal-type.json","utf8"))
 //   .map(e=>[e.type,e.signals]));
-//   const e=new Engine();buildRules(e,expandRules(JSON.parse(fs.readFileSync(
-//   "rule-verify/rules.json","utf8")),defaultInput,st));
+//   const cfg=expandRules(JSON.parse(fs.readFileSync("rule-verify/rules.json","utf8")),
+//   defaultInput,st);
+//   fs.writeFileSync("rule-verify/rules-expanded-snapshot.json",JSON.stringify(cfg,null,2)+"\n");
+//   const e=new Engine();buildRules(e,cfg);
 //   fs.writeFileSync("rule-verify/rules-engine-snapshot.json",
-//   JSON.stringify(e.rules.map(r=>r.toJSON(false)),null,2))'
+//   JSON.stringify(e.rules.map(r=>r.toJSON(false)),null,2)+"\n")'
 const test = require('node:test')
 const assert = require('node:assert')
 const fs = require('node:fs')
@@ -31,8 +34,8 @@ const signalTypes = new Map(read('signal-type.json').map(e => [e.type, e.signals
 const expandDefault = () => expandRules(read('rules.json'), defaultInput, signalTypes)
 const fixture = rel => read(path.join('../failed-config', rel))
 
-test('expandRules：默认三件套节点表 ≡ rules-expanded.json（计票键/sources 行为锚）', () => {
-  assert.deepStrictEqual(expandDefault(), read('rules-expanded.json'))
+test('expandRules：默认三件套节点表 ≡ rules-expanded-snapshot.json（计票键/sources 行为锚）', () => {
+  assert.deepStrictEqual(expandDefault(), read('rules-expanded-snapshot.json'))
 })
 
 test('buildRules：装载后规则形状 ≡ rules-engine-snapshot.json（条件构造行为锚）', () => {
