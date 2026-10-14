@@ -19,6 +19,11 @@ node trade-fixed.js                                  # default input + default r
 node trade-fixed.js "" rules.json signal-type.json   # all three explicit ("" → built-in input)
 ```
 
+`npm test` (from `tests/`) executes every pairing below: `trade-fixed.samples.test.js`
+runs cases 2–9 plus `sample_config/5` and asserts stdout byte-for-byte against the
+expected outputs in this README — so every sample `*.json` under this directory is
+regression-covered (the script-default set is covered by `trade-fixed.test.js`).
+
 Three-file contract (ADR 0002): input leaves embed their signal type
 (`{"signal": "多", "type": 2}`); rules files carry no signal vocabulary;
 `signal-type.json` — a JSON transcription of
