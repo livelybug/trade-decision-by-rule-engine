@@ -253,7 +253,7 @@ function splitTopBinding(entries) {
 // rules.json (issue #17): engine-executable rules assembled from the
 // rules.yaml entries bound via indicator.yaml `rule: N`. Aggregates only —
 // leaf indicators take user input and never appear. Same shape as the
-// tests/rule-verify sample rules (/indicators/top) minus signalKinds
+// spike/src/engine sample rules (/indicators/top) minus signalKinds
 // (per-indicator in the real environment) and priority (the engine's
 // depth×100 / top 1 defaults already encode child-before-parent).
 function ruleEntry(row, rulesByNumber, signalsByType) {

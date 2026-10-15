@@ -29,7 +29,7 @@ Please update #2 accordingly after confirm.
 
 ## 可复用提示词：嵌套聚合图（mermaid）
 
-> 来源：tests/rule-verify/solution/trade-fixed-technical-doc.md 图 2 的画法提炼。把 〈〉 三处换成实际内容即可；权重一节整段可选。
+> 来源：docs/trade-fixed-technical-doc.md 图 2 的画法提炼。把 〈〉 三处换成实际内容即可；权重一节整段可选。
 
 ````text
 你是一位擅长画"层级聚合/表决关系图"的工程师。请把下面我给的嵌套数据和聚合规则，画成一张 Mermaid `flowchart TD` 图。图中出现的每个统计数字都必须由数据真实推演得出，禁止示意性编造。

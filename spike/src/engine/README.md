@@ -6,23 +6,30 @@ derive their vote from sub-indicator tallies, aggregates nest to any depth (a
 sub-aggregate casts exactly one derived vote in its parent), and top-level
 decide rules tally every top-level indicator into one `overall` action.
 
+Lives at `spike/src/engine/` as an ESM module (#38): `index.js` is the
+programmatic API (`expandRules`, `buildRules`, the registration helpers,
+`runEngine(input, rules, signalTypes)` → `{ tree, events, overall }`),
+`cli.js` the thin 3-argument entry below.
+
 ## Setup & run
 
 ```bash
-cd tests
-npm install          # installs json-rules-engine (npm files stay at tests/ level)
-cd rule-verify       # scripts resolve node_modules from the parent tests/
+cd spike
+npm install          # installs json-rules-engine (node_modules stays at spike/ level)
+cd src/engine        # resolve node_modules by walking up to spike/
 
-node trade-fixed.js [input.json] [rules.json] [signal-type.json]   # all args optional
+node cli.js [input.json] [rules.json] [signal-type.json]   # all args optional
 
-node trade-fixed.js                                  # default input + default rules (rules.json)
-node trade-fixed.js "" rules.json signal-type.json   # all three explicit ("" → built-in input)
+node cli.js                                  # default input + default rules (rules.json)
+node cli.js "" rules.json signal-type.json   # all three explicit ("" → built-in input)
 ```
 
-`npm test` (from `tests/`) executes every pairing below: `trade-fixed.samples.test.js`
-runs cases 2–9 plus `sample_config/5` and asserts stdout byte-for-byte against the
-expected outputs in this README — so every sample `*.json` under this directory is
-regression-covered (the script-default set is covered by `trade-fixed.test.js`).
+`npm test` (from `spike/`, vitest) executes every pairing below:
+`cli.samples.test.js` runs cases 2–9 plus `sample_config/5` and asserts stdout
+byte-for-byte against the expected outputs in this README — so every sample
+`*.json` under this directory is regression-covered (the script-default set is
+covered by `cli.test.js`; the expand/build snapshots and the fail-fast
+fixtures by `index.test.js`).
 
 Three-file contract (ADR 0002): input leaves embed their signal type
 (`{"signal": "多", "type": 2}`); rules files carry no signal vocabulary;
@@ -34,7 +41,7 @@ sample directory — supplies each type's enumeration. The legacy samples
 
 ## Expected outputs
 
-**1. Default input** (built into `trade-fixed.js`; three signal types —
+**1. Default input** (built into `index.js` as `defaultInput`; three signal types —
 `boll.upper` is type 3, whose `临界点提醒` (critical-point reminder) never
 votes a direction, and `vol.mfi` is type 5, a filter that can only vote
 `NA`/`等待`; the rest are type 2. `boll` tallies `{临界点提醒: 1, 多: 2}` → 多;
@@ -218,13 +225,13 @@ gen:ui-schemas` (spike/) emits from `docs/FRD/sample-data/` (issue #17). It is
 referenced directly — no copy, so the artifact under test cannot drift from
 the generator output. The handwritten inputs under `sample_config/gen/` use
 the `indicator.yaml` names (same shape as `sample_config/5`). One command,
-reproducible as-is (from `tests/rule-verify/`):
+reproducible as-is (from this directory, `spike/src/engine/`):
 
 ```bash
-node trade-fixed.js sample_config/gen/input-majority.json ../../spike/src/generated/rules.json signal-type.json
+node cli.js sample_config/gen/input-majority.json ../generated/rules.json signal-type.json
 ```
 
-All seven scenarios (`trade-fixed.gen.test.js`, part of `npm test` from `tests/`):
+All seven scenarios (`cli.gen.test.js`, part of `npm test` from `spike/`):
 
 | input | scenario | `overall` |
 |---|---|---|
@@ -247,7 +254,7 @@ asserts the two-value set plus `overall`, never the individual race outcome.
 
 ## How it works
 
-`trade-fixed.js` is generic machinery — every strategy decision lives in `rules.json`.
+`src/engine/index.js` is generic machinery — every strategy decision lives in `rules.json`.
 The code has five sections; a run is this pipeline:
 
 ```
@@ -316,14 +323,15 @@ edge needs `child.priority > parent.priority` — is validated at expansion time
 a violation throws with both node names instead of silently degrading to the
 node's `default`.
 
-**5. `main()`** resolves the input (argv or the built-in default) and rules file
-(argv or `rules.json` next to the script), expands, runs
+**5. `runExpanded()`** (wrapped by `runEngine()`) runs
 `engine.run({ userInput })` — `run()` registers each top-level key of its argument
 as a fact, hence the braces — then renders a nested mirror of the rule tree:
 aggregates read `<name>-signal` (falling back to their `default`); an aggregate
 with named children renders `{signal, <child>: recursive}` instead of a scalar;
 directs read their path; and `overall` is the fired `trade` event's action or
-`top.default`.
+`top.default`. The result is `{ tree, events, overall }`. `cli.js` resolves the
+three argv files (defaults: built-in input, `rules.json` / `signal-type.json`
+next to the script), dumps the expanded node table, and prints the tree.
 
 ## Changing the rules
 
@@ -354,7 +362,7 @@ cannot be inferred from the input:
   `signal-type.json` (third CLI arg, default `signal-type.json` next to the
   script)
 
-At startup `trade-fixed.js` expands this into the full config:
+At startup `index.js` expands this into the full config:
 
 - every top-level key under `signals` that is **not** listed in `indicators[]` becomes
   a `direct` indicator (path `$.signals.<name>.signal`)
@@ -386,7 +394,7 @@ relative to the current directory; the defaults `rules.json` and `signal-type.js
 live next to the script):
 
 ```bash
-node trade-fixed.js my-input.json my-rules.json my-signal-type.json
+node cli.js my-input.json my-rules.json my-signal-type.json
 ```
 
 ## Writing your own inputs

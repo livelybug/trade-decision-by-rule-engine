@@ -1,6 +1,6 @@
 # trade-fixed.js 技术说明 for llm
 
-对象：`tests/rule-verify/trade-fixed.js`。它是 [nested-facts-on-engine-discuss.md](./nested-facts-on-engine-discuss.md) 中"方案 B + (对每组二级指标的值先做 count，再用规则引擎得到每组的结果)：通用动态 Fact + JSON 驱动"的完整落地：任意深度嵌套的聚合指标 + 顶部统一决策。
+对象：`spike/src/engine/index.js`（CLI 入口 `spike/src/engine/cli.js`）。它是 [nested-facts-on-engine-discuss.md](./nested-facts-on-engine-discuss.md) 中"方案 B + (对每组二级指标的值先做 count，再用规则引擎得到每组的结果)：通用动态 Fact + JSON 驱动"的完整落地：任意深度嵌套的聚合指标 + 顶部统一决策。
 
 ---
 
@@ -14,7 +14,7 @@
 - **聚合指标**（boll、vol）：对子指标计票，按 `derive` 阈值派生出**自己的一票**；聚合可任意深度嵌套——**一个子聚合在父节点里恰好占一票**（派生票），而非其全部子指标各占一票；
 - **top 决策**：把全部一级指标（直接 + 顶级聚合，各一票）再计票，按 `decide` 规则得出唯一 `overall`；无命中 → `top.default`。
 
-内置示例的真实运行结果（`node trade-fixed.js`）：
+内置示例的真实运行结果（`node cli.js`，见 spike/src/engine/）：
 
 ```json
 { "macd": "long", "rsi": "short", "boll": "long", "vol": "long", "overall": "wait" }

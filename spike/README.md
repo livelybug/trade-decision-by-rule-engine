@@ -26,7 +26,7 @@ node spike/scripts/gen-ui-schemas.mjs     # 仓库根目录等效写法
 输入 `docs/FRD/sample-data/` 的三份 YAML，在 `spike/src/generated/` 产出四份 JSON：
 
 - **schema.json / uiSchema.json / formData.json**（RJSF 表单的 what/how/data）：来自 indicator.yaml + signal-type.yaml
-- **rules.json**（json-rules-engine 可直接执行，与 tests/rule-verify 样例同构的 `/indicators/top`）：来自 indicator.yaml 的 `rule: N` 绑定 + rules.yaml + signal-type.yaml
+- **rules.json**（json-rules-engine 可直接执行，与 spike/src/engine 样例同构的 `/indicators/top`）：来自 indicator.yaml 的 `rule: N` 绑定 + rules.yaml + signal-type.yaml
 
 ## 测试
 

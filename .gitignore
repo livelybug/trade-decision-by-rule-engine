@@ -145,6 +145,6 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
-# Generated rule expansion debug dump (tests)
-tests/rule-verify/rules-expanded.json
+# Generated rule expansion debug dump (engine CLI)
+spike/src/engine/rules-expanded.json
 .DS_Store

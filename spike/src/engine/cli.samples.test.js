@@ -1,14 +1,16 @@
-// trade-fixed.samples.test.js — 样例全量回归：把 README「Expected outputs」的每次
-// 配对（cases 2–9 + sample_config/5）实跑一遍，stdout 逐字节断言。样例 JSON 漂移
-// 或机制改动破坏样例，皆在此炸出并定位到具体 case。期望输出与 README 同步维护
-// （README 是文档源，本文件是其可执行锚）；脚本默认三件套（rules.json + 内置输入 +
-// signal-type.json）由 trade-fixed.test.js 端到端覆盖，此处不重复。
-const test = require('node:test')
-const assert = require('node:assert')
-const { execFile } = require('node:child_process')
-const { promisify } = require('node:util')
+// cli.samples.test.js — 样例全量回归（原 tests/rule-verify/trade-fixed.samples.test.js，
+// #38 移植）：把 README「Expected outputs」的每次配对（cases 2–9 + sample_config/5）
+// 实跑一遍，stdout 逐字节断言。样例 JSON 漂移或机制改动破坏样例，皆在此炸出并定位
+// 到具体 case。期望输出与 README 同步维护（README 是文档源，本文件是其可执行锚）；
+// 脚本默认三件套（rules.json + 内置输入 + signal-type.json）由 cli.test.js 端到端覆盖，
+// 此处不重复。
+import { execFile } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { expect, test } from 'vitest'
 
 const run = promisify(execFile)
+const engineDir = fileURLToPath(new URL('./', import.meta.url))
 const j = o => JSON.stringify(o, null, 2) + '\n'
 // [名称, CLI 参数, 期望输出] —— 与 README cases 2–9 / sample_config/5 一一对应
 const cases = [
@@ -35,7 +37,7 @@ const cases = [
 ]
 for (const [name, args, expected] of cases) {
   test(`样例 e2e：${name}`, async () => {
-    const { stdout } = await run(process.execPath, ['trade-fixed.js', ...args], { cwd: __dirname })
-    assert.equal(stdout, j(expected))
+    const { stdout } = await run(process.execPath, ['cli.js', ...args], { cwd: engineDir })
+    expect(stdout).toBe(j(expected))
   })
 }

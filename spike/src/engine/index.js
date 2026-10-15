@@ -1,30 +1,30 @@
-// trade-fixed.js — rule-driven trade decision on json-rules-engine:
+// index.js — rule-driven trade decision on json-rules-engine:
 //   indicators vote (each in the vocabulary of its signal type); aggregate
 //   indicators derive their vote from sub-indicator tallies; aggregates nest
 //   to any depth (a sub-aggregate casts exactly one derived vote in its
 //   parent); top-level decide rules tally all indicators into one `overall`
 //   action.
-//   Usage: node trade-fixed.js [input.json] [rules.json] [signal-type.json]
-//   (all args optional)
-//   - argv[2]: input JSON (default: the built-in example input); each leaf
-//     embeds its signal type: { "signal": "多", "type": 2 } — type N picks
-//     that entry's enumeration in signal-type.json
-//   - argv[3]: rules JSON (default: rules.json next to this script); rules.json
-//     is a REDUCED rule file (aggregates only, recursively nestable) — direct
-//     indicators, type/path and top.sources are expanded from the input; the
-//     expanded node table is dumped to rules-expanded.json for debug.
-//   - argv[4]: signal-type JSON (default: signal-type.json next to this
-//     script) — transcription of docs/FRD/sample-data/signal-type.yaml
-//     (descriptions dropped), one copy per sample directory.
-//   Tally keys (the vocabulary a node counts over) are computed per node:
-//   leaf = its own type's enumeration; aggregate = union of its tally
-//   sources' enumerations (a named sub-aggregate contributes derive∪default,
-//   per ADR 0001). The code carries no enumeration literals — every
-//   vocabulary flows in from the files, so the mechanism is language-neutral.
+//   #38 自 tests/rule-verify/trade-fixed.js 原样移植为 ESM，语义不变（三文件
+//   契约 ADR 0002 不变）。导出 API：
+//   - expandRules / buildRules / registerTallyFact / registerSuccessHandler
+//   - runEngine(userInput, reduced, signalTypes) — 一体入口：expand → 装载 →
+//     运行，返回 { tree, events, overall }（综合结论 = tree.overall）。参数即
+//     三文件契约的三件套：input 对象（叶子内嵌 type）、reduced rules 对象、
+//     signal-type.json 原样 parse 的 [{type, signals}, …] 数组；参数顺序同
+//     CLI argv（input / rules / signal-type）
+//   - runExpanded(config, userInput) — 对已展开节点表装载 + 运行 + 渲染
+//   - defaultInput — 零参 CLI 的内置示例输入
+//   CLI 入口是旁边的 cli.js（node cli.js [input.json] [rules.json]
+//   [signal-type.json]，均可选）：argv[2] 缺省用 defaultInput；argv[3]/argv[4]
+//   缺省用旁边 rules.json / signal-type.json；reduced rules 是聚合 only、递归
+//   可嵌套的 REDUCED 规则文件 —— 直接指标的 type/path 与 top.sources 自 input
+//   展开；展开节点表每次运行 dump 到旁边 rules-expanded.json（debug）。
+//   Tally keys（每个节点计票的词汇表）逐节点计算：叶子 = 自身 type 的枚举；
+//   聚合 = 票源枚举并集（已列名子聚合贡献 derive∪default，见 ADR 0001）。代码
+//   零枚举字面量 —— 全部词汇自文件流入，机制语言无关。
 //   NOTE: engine.run({ userInput }) — run() registers each top-level key of
 //   its argument as a fact, hence the braces.
-const fs = require('fs')
-const { Engine } = require('json-rules-engine')
+import { Engine } from 'json-rules-engine'
 // ═════════ 1. 规则展开：reduced 规则文件 + input 递归 co-walk → 节点表 ═════════
 // reduced 文件只写聚合指标（name/default/derive），可经 indicators[] 递归嵌套
 // 同形状子聚合。每个聚合节点的 sources 按输入子节点分三类混用：
@@ -45,7 +45,9 @@ const { Engine } = require('json-rules-engine')
 // 叶子判定的唯一定义点（展开期 co-walk 与运行期 flattenSignals 共用）：
 // 带字符串 signal 的对象
 const isLeaf = v => v && typeof v === 'object' && typeof v.signal === 'string'
-function expandRules(reduced, userInput, signalTypes) {
+export function expandRules(reduced, userInput, signalTypes) {
+  if (!(signalTypes instanceof Map))      // signal-type.json parse 数组 → Map（runEngine / cli 直传 parse 结果）
+    signalTypes = new Map(signalTypes.map(e => [e.type, e.signals]))
   const nodes = []
   const seen = new Set()
   const topPriority = reduced.top.priority ?? 1
@@ -183,7 +185,7 @@ function flattenSignals(node, out = []) {          // 递归展平任意嵌套�
   for (const v of Object.values(node)) flattenSignals(v, out)
   return out
 }
-function registerTallyFact(engine) {
+export function registerTallyFact(engine) {
   engine.addFact('signal-tally', async (params, almanac) => {
     const tally = {}
     for (const k of params.all) tally[k] = 0       // ★ 先置零：防 path 取到 undefined（all = 该节点计票键）
@@ -203,7 +205,7 @@ function registerTallyFact(engine) {
   }, { cache: true })                              // 同 params 只算一次
 }
 // ═════════ 3. 固定件 B：全局 success 处理器（派生结果写回 almanac）═════════
-function registerSuccessHandler(engine) {
+export function registerSuccessHandler(engine) {
   engine.on('success', (event, almanac) => {
     if (event.type === 'derived') {
       almanac.addFact(`${event.params.indicator}-signal`, event.params.signal)
@@ -211,7 +213,7 @@ function registerSuccessHandler(engine) {
   })
 }
 // ═════════ 4. 装载器：节点表 → 规则（一次性，通用）═════════
-function buildRules(engine, cfg) {
+export function buildRules(engine, cfg) {
   // 计票条件的唯一构造点（derive 与 top.decide 同构）：某信号计数 vs 阈值
   const tallyCondition = (sources, all) => w => ({
     fact: 'signal-tally',
@@ -244,7 +246,7 @@ function buildRules(engine, cfg) {
   }
 }
 // ═════════ 5. 运行 + 嵌套镜像输出 ═══════
-const defaultInput = {                                // 零参运行的内置示例输入（argv[2] 缺省时）
+export const defaultInput = {                         // 零参运行的内置示例输入（argv[2] 缺省时）
   signals: {
     macd: { signal: '多', type: 2 },
     rsi:  { signal: '空', type: 2 },
@@ -260,17 +262,9 @@ const defaultInput = {                                // 零参运行的内置�
     },
   },
 }
-async function main() {
-  const userInput = process.argv[2]
-    ? JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
-    : defaultInput
-  const reduced = JSON.parse(fs.readFileSync(process.argv[3] || `${__dirname}/rules.json`, 'utf8'))
-  const signalTypes = new Map(                     // type → 枚举（signal-type.json 转写）
-    JSON.parse(fs.readFileSync(process.argv[4] || `${__dirname}/signal-type.json`, 'utf8'))
-      .map(e => [e.type, e.signals]))
-  const config = expandRules(reduced, userInput, signalTypes)
-  fs.writeFileSync(`${__dirname}/rules-expanded.json`, JSON.stringify(config, null, 2))  // debug
-
+// 对已展开节点表：装载 → 运行 → 渲染嵌套镜像树。cli.js 在 expand 与此之间插入
+// rules-expanded.json debug dump；UI 集成（后续 issue）直接调下方 runEngine。
+export async function runExpanded(config, userInput) {
   const engine = new Engine()
   registerTallyFact(engine)
   registerSuccessHandler(engine)
@@ -293,9 +287,10 @@ async function main() {
   for (const node of config.nodes) if (node.depth === 1) tree[node.name] = await render(node)
   const trade = events.find(e => e.type === 'trade')
   tree.overall = trade ? trade.params.action : config.top.default
-  console.log(JSON.stringify(tree, null, 2))
-  return tree
+  return { tree, events, overall: tree.overall }
 }
-if (require.main === module) main()
-
-module.exports = { expandRules, buildRules, defaultInput }  // 供 trade-fixed.test.js 结构级回归
+// 一体入口：三件套（ADR 0002）expand → 运行 → {tree, events, overall}；signalTypes
+// 直传 signal-type.json parse 出的数组（expandRules 内自转换）。
+export async function runEngine(userInput, reduced, signalTypes) {
+  return runExpanded(expandRules(reduced, userInput, signalTypes), userInput)
+}
