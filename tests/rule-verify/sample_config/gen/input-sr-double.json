@@ -1,0 +1,18 @@
+{
+  "signals": {
+    "EMA89 + DKX": { "signal": "多", "type": 2 },
+    "HHHL / LHLL": { "signal": "空", "type": 2 },
+    "连续 4 根同向线": { "signal": "临界点提醒", "type": 3 },
+    "Dows 123": { "signal": "NA", "type": 2 },
+    "S&R(支撑阻力)": { "children": {
+      "No short fall close to S": { "signal": "不能空", "type": 4 },
+      "No long up close to R": { "signal": "不能多", "type": 4 }
+    } },
+    "MAs flatten or oscillate no trade": { "signal": "NA", "type": 5 },
+    "HTF(+1) MAs flatten or oscillate no trade": { "signal": "NA", "type": 5 },
+    "Forecast": { "children": {
+      "Expected price movement": { "signal": "NA", "type": 6 },
+      "SL too small": { "signal": "NA", "type": 6 }
+    } }
+  }
+}

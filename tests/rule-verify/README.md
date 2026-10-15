@@ -210,6 +210,41 @@ plus flat `vol`. `band`'s derived vote flows up two levels: `speed` = leaf `avg`
 }
 ```
 
+## Generated rules.json verification (issue #18)
+
+The ADR 0001 semantics verified against the *generated* artifact, not a hand
+transcription: `spike/src/generated/rules.json` is what `npm run
+gen:ui-schemas` (spike/) emits from `docs/FRD/sample-data/` (issue #17). It is
+referenced directly — no copy, so the artifact under test cannot drift from
+the generator output. The handwritten inputs under `sample_config/gen/` use
+the `indicator.yaml` names (same shape as `sample_config/5`). One command,
+reproducible as-is (from `tests/rule-verify/`):
+
+```bash
+node trade-fixed.js sample_config/gen/input-majority.json ../../spike/src/generated/rules.json signal-type.json
+```
+
+All seven scenarios (`trade-fixed.gen.test.js`, part of `npm test` from `tests/`):
+
+| input | scenario | `overall` |
+|---|---|---|
+| `input-majority.json` | 2多1空 → 多 (majority ≥2 tolerates 1 opposite vote) | `多` |
+| `input-wait-veto.json` | one type-5 filter votes 等待 → veto | `等待` |
+| `input-no-long.json` | S&R derives 不能多 → 多 majority vetoed | `等待` |
+| `input-no-short.json` | S&R derives 不能空 → 空 majority vetoed | `等待` |
+| `input-not-ready.json` | Forecast derives 未就绪 → veto | `等待` |
+| `input-no-hit.json` | 1多1空1NA — no decide rule fires → `top.default` | `等待` |
+| `input-sr-double.json` | S&R double trigger (不能空 + 不能多 both fire) | `等待` |
+
+The double-trigger row is the known race `rules.yaml` already accepts: both
+derive rules fire and race writing the same fact, so S&R's own displayed value
+is indeterminate (`不能空` or `不能多`). It still casts exactly **one** vote,
+vetoing only its own direction — which is why this input keeps the direction
+votes balanced (1多1空): `overall` is `等待` whichever way the race lands. With
+a direction majority present, `overall` would follow the race winner instead —
+an ordering json-rules-engine does not contractually guarantee. The test
+asserts the two-value set plus `overall`, never the individual race outcome.
+
 ## How it works
 
 `trade-fixed.js` is generic machinery — every strategy decision lives in `rules.json`.
