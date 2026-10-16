@@ -252,6 +252,24 @@ a direction majority present, `overall` would follow the race winner instead —
 an ordering json-rules-engine does not contractually guarantee. The test
 asserts the two-value set plus `overall`, never the individual race outcome.
 
+## Fixture → test index
+
+Every JSON file under this directory (recursively) is regression-covered by
+`npm test` (from `spike/`). Which test exercises which fixture:
+
+| Fixture | Test | How it's exercised |
+|---|---|---|
+| `rules.json` + `signal-type.json` (script-default trio, with the built-in input) | `index.test.js`, `cli.test.js` | expand/build snapshots (deep-equal); zero-arg and explicit-arg (`"" rules.json signal-type.json`) subprocess stdout, byte-asserted |
+| `input-rsi-long.json` / `input-timing-probe.json` × `rules-legacy.json` + `signal-type-legacy.json` | `cli.samples.test.js` cases 2–3 | subprocess stdout byte-asserted against Expected outputs 2–3 |
+| `input-nested.json` / `input-nested-timing-probe.json` / `input-nested-missing.json` / `input-rsi-long.json` × `rules-nested.json` + `signal-type-legacy.json` | `cli.samples.test.js` cases 4–7 | subprocess stdout byte-asserted against Expected outputs 4–7 |
+| `sample_config/3/`, `sample_config/4/`, `sample_config/5/` | `cli.samples.test.js` cases 8–10 | subprocess stdout byte-asserted |
+| `sample_config/gen/input-*.json` (7 scenarios) | `cli.gen.test.js` | subprocess stdout against the **generated** `../generated/rules.json` (table above) |
+| `failed-config/repro-27/`, `repro-28/`, `cross-type/` | `index.test.js` | load-time fail-fast: `expandRules` throws naming the indicator; `cross-type` + `repro-27/input-absent.json` pins the empty-tally-key wide gate (no throw) |
+| `rules-expanded-snapshot.json` + `rules-engine-snapshot.json` | `index.test.js` | expected values of the snapshot tests — never run as inputs |
+
+`rules-expanded.json` is not a fixture — it is the untracked, gitignored debug
+dump rewritten on every CLI run (see How it works).
+
 ## How it works
 
 `src/engine/index.js` is generic machinery — every strategy decision lives in `rules.json`.
