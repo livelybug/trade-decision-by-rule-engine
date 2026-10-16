@@ -16,7 +16,7 @@
 | 指标 | 一行录入单元，隶属一个类别 |
 | 二级指标 | 挂在某指标下的子指标，层级最深一层（v1） |
 | 信号枚举 | 指标的可选取值集，全局可配置；示例默认集：做多 / 做空 / 观望 |
-| 语义 | 指标的录入方式：`rollup`（父=子多数派自动汇总，父只读）或 `manual`（父、子全部手动填） |
+| 语义 | 指标的录入方式：`rollup`（父=子多数派自动汇总，父只读 |
 | 综合结论 | 规则引擎对全部已录入信号的聚合输出 |
 | 命中规则 | 引擎返回的触发规则（名称/条件），用于解释结论 |
 
@@ -42,7 +42,6 @@
 - 行内元素：指标名 + 信号控件（见 §5.1）。
 - 二级指标：缩进展示，父行可展开/折叠子行。
 - `rollup` 指标：父行为只读展示（汇总结果 + 标记），无录入控件。
-- `manual` 指标：父行与子行均为普通录入行。
 
 ## 5. 交互规则
 
@@ -133,7 +132,6 @@
 
 ## 9. 风格
 - 颜色： /Users/cathy/Documents/src/quant/trade-decision-by-rule-engine/.claude/skills/web-design-engineer/references/style-recipes/apple-hig.md
-- 其他： /Users/cathy/Documents/src/quant/trade-decision-by-rule-engine/.claude/skills/web-design-engineer/references/style-recipes/y2k-retrofuturism.md
 
 ## 10. 验收要点
 
