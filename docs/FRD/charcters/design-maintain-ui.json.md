@@ -34,5 +34,5 @@ spike 挂载后，「交易信号录入」表单开箱即渲染。
 * schema.json：每个指标独立一份结构，signal 的选项精确等于该指标 type 允许的信号集合（如 type 5 仅 NA/等待）；id、type、name 由脚本固定（type 为指标信号类型，const 固定）；type 1（整合型，信号集为空、由子指标共同决定）不生成 signal，不接受用户输入
 * uiSchema.json：id、type 不显示（同为 hidden）；name 禁用不可编辑；name、signal 只显示值不显示字段名；signal 用下拉选择（type 1 整合型无 signal、无下拉）；指标列表不可增删、不可排序
 * formData.json：指标的值全部落在其中，覆盖全部顶级及子指标；id 全树连续编号从 0 起（子指标续同一计数），type/name 取自 indicator.yaml（type 为脚本固定键，随行携带信号类型）；不含 signal 键，即初值为空、未填写
-* 源数据键严格校验（fail closed）：indicator.yaml 行仅接受 name/type/note/children，signal-type.yaml 条目仅接受 type/signals/description（description 为已知忽略项，不参与生成），color.yaml 类别仅接受 class/color/words/note（note 为已知忽略项）；出现其余键时生成立即失败，错误指明行名（或 type/class）与键名，不静默生成缺失该字段的表单
+* 源数据键严格校验（fail closed）：indicator.yaml 行仅接受 name/type/rule/note/children，signal-type.yaml 条目仅接受 type/signals/description（description 为已知忽略项，不参与生成），color.yaml 类别仅接受 class/color/words/note（note 为已知忽略项）；出现其余键时生成立即失败，错误指明行名（或 type/class）与键名，不静默生成缺失该字段的表单
 * 生成幂等，重复运行产物不变

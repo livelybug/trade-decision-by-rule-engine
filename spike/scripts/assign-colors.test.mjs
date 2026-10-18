@@ -167,9 +167,13 @@ test('formatColorYaml quotes only words with YAML-special characters or edge spa
   )
 })
 
-test('toBackup: 2-space JSON + trailing newline, assignments keyed in word order', () => {
-  expect(toBackup(['多', 'NA'], { NA: 'neutral', 多: 'long' })).toBe(
-    '{\n  "words": [\n    "多",\n    "NA"\n  ],\n  "assignments": {\n    "多": "long",\n    "NA": "neutral"\n  }\n}\n'
+test('toBackup: 2-space JSON + trailing newline, rubric mirrored minus words, assignments keyed in word order', () => {
+  expect(
+    toBackup(['多', 'NA'], { NA: 'neutral', 多: 'long' }, [
+      { class: 'long', color: 'red', note: '看多，或明确限制做空', words: ['多'] },
+    ])
+  ).toBe(
+    '{\n  "rubric": [\n    {\n      "class": "long",\n      "color": "red",\n      "note": "看多，或明确限制做空"\n    }\n  ],\n  "words": [\n    "多",\n    "NA"\n  ],\n  "assignments": {\n    "多": "long",\n    "NA": "neutral"\n  }\n}\n'
   )
 })
 
@@ -182,7 +186,7 @@ test('nothing to do: zero llm calls, color.yaml bytes unchanged, backup written'
   expect(calls).toHaveLength(0)
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
-    toBackup(WORDS, ASSIGNMENTS)
+    toBackup(WORDS, ASSIGNMENTS, colorEntries)
   )
   expect(logs).toEqual([
     'colors: assigned 0 new word(s), pruned 0 stale word(s)',
@@ -254,16 +258,54 @@ test('stale word: pruned offline (zero llm calls) and backup refreshed', async (
   const dir = fixtureDir({
     colorYaml: CANONICAL.replace('  words: [多, 不能空]', '  words: [多, 不能空, 旧词]'),
   })
-  writeFileSync(join(dir, 'color.backup.json'), toBackup(['多'], { 多: 'long' }))
+  writeFileSync(join(dir, 'color.backup.json'), toBackup(['多'], { 多: 'long' }, colorEntries))
   const calls = []
   await runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
   expect(calls).toHaveLength(0)
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
-    toBackup(WORDS, ASSIGNMENTS)
+    toBackup(WORDS, ASSIGNMENTS, colorEntries)
   )
   expect(logs).toEqual([
     'colors: assigned 0 new word(s), pruned 1 stale word(s)',
     'colors: backup refreshed',
+  ])
+})
+
+// Rubric edits (class/color/note) touch no word lists, so before the rubric
+// mirror they left the backup "current"; now each one refreshes it — offline,
+// since no new word appears and the LLM is never asked.
+test.each([
+  ['note', 0, '看多，或明确限制做多'],
+  ['color', 0, 'crimson'],
+  ['class', 2, '中性'],
+])('%s edit: backup refreshed offline, zero llm calls', async (field, index, value) => {
+  const dir = fixtureDir()
+  writeFileSync(join(dir, 'color.backup.json'), toBackup(WORDS, ASSIGNMENTS, colorEntries))
+  const edited = clone(colorEntries)
+  edited[index][field] = value
+  writeFileSync(join(dir, 'color.yaml'), formatColorYaml(edited))
+  const calls = []
+  await runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
+  expect(calls).toHaveLength(0)
+  const backup = JSON.parse(readFileSync(join(dir, 'color.backup.json'), 'utf8'))
+  expect(backup.rubric[index][field]).toBe(value)
+  expect(logs).toEqual([
+    'colors: assigned 0 new word(s), pruned 0 stale word(s)',
+    'colors: backup refreshed',
+  ])
+})
+
+test('unchanged input with a current backup: stays current, zero llm calls', async () => {
+  const dir = fixtureDir()
+  const current = toBackup(WORDS, ASSIGNMENTS, colorEntries)
+  writeFileSync(join(dir, 'color.backup.json'), current)
+  const calls = []
+  await runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
+  expect(calls).toHaveLength(0)
+  expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(current)
+  expect(logs).toEqual([
+    'colors: assigned 0 new word(s), pruned 0 stale word(s)',
+    'colors: backup current',
   ])
 })
