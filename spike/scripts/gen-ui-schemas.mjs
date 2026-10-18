@@ -1,7 +1,8 @@
 // Generates RJSF artifacts (schema.json / uiSchema.json / formData.json) from
-// docs/FRD/sample-data/{indicator,signal-type}.yaml (issue #2), plus the
-// engine-executable rules.json from rules.yaml bound via `rule: N` (issue #17).
-// Run via `npm run gen:ui-schemas` (spike/) or
+// docs/FRD/sample-data/{indicator,signal-type}.yaml (issue #2), the
+// engine-executable rules.json from rules.yaml bound via `rule: N` (issue
+// #17), and signal-type.json mapping every word to its display class from
+// color.yaml (issue #39). Run via `npm run gen:ui-schemas` (spike/) or
 // `node spike/scripts/gen-ui-schemas.mjs [sourceDir] [outDir]` (repo root).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -27,15 +28,17 @@ const signalSelect = (type) => ({
   'ui:options': { label: false, classNames: `sig t${type}` },
 })
 
-// Tuple element: signal enum carries the per-type Chinese signals; id/name
-// are pinned by const so only signal is free input. Integrator rows (empty
-// signal set, type 1) take no user input — their signal is derived from
-// children, so no signal property is generated.
+// Tuple element: signal enum carries the per-type Chinese signals; id/type/
+// name are pinned by const so only signal is free input (type rides along so
+// live form state converts to engine input, issue #39). Integrator rows
+// (empty signal set, type 1) take no user input — their signal is derived
+// from children, so no signal property is generated.
 function indicatorSchema(row, signalsByType) {
   const signals = signalsByType.get(row.type)
   if (!signals) throw new Error(`unknown signal type ${row.type} for "${row.name}"`)
   const properties = {
     id: { type: 'integer', const: row.id },
+    type: { type: 'integer', const: row.type },
     name: { type: 'string', const: row.name },
   }
   if (signals.length > 0) properties.signal = { type: 'string', enum: [...signals] }
@@ -49,10 +52,10 @@ function indicatorSchema(row, signalsByType) {
   return { type: 'object', properties }
 }
 
-// id/name are script-owned; only signal is user input — none for integrator
-// rows (empty signal set).
+// id/type/name are script-owned; only signal is user input — none for
+// integrator rows (empty signal set). type is hidden exactly like id.
 function indicatorUiSchema(row, signalsByType) {
-  const ui = { id: ID_HIDDEN, name: NAME_LOCKED }
+  const ui = { id: ID_HIDDEN, type: ID_HIDDEN, name: NAME_LOCKED }
   if (signalsByType.get(row.type).length > 0) ui.signal = signalSelect(row.type)
   if (row.children) {
     ui.children = {
@@ -72,10 +75,10 @@ function withIds(rows, counter = { next: 0 }) {
   })
 }
 
-// formData carries the same id/name the schema pins by const; signal is left
-// out so it starts empty (untouched).
+// formData carries the same id/type/name the schema pins by const; signal is
+// left out so it starts empty (untouched).
 function indicatorFormData(row) {
-  const data = { id: row.id, name: row.name }
+  const data = { id: row.id, type: row.type, name: row.name }
   if (row.note) data.note = row.note
   if (row.children) data.children = row.children.map(indicatorFormData)
   return data
@@ -135,6 +138,50 @@ function checkSignalTypeKeys(entries) {
       }
     }
   }
+}
+
+// color.yaml (issue #39) closed struct, same style. note is a known ignore:
+// the rubric evidence for the LLM step, generation does not consume it.
+const COLOR_KEYS = new Set(['class', 'color', 'words', 'note'])
+
+function checkColorsKeys(entries) {
+  for (const entry of entries) {
+    for (const key of Object.keys(entry)) {
+      if (!COLOR_KEYS.has(key)) {
+        throw new Error(`unknown key ${key} for color class ${entry.class}`)
+      }
+    }
+  }
+}
+
+// word→display class from color.yaml, fail-closed (issue #39): a class may
+// appear once, a word may sit under exactly one class, every signal word must
+// have a class, and no color.yaml word may go stale (no signal type uses it).
+// The class set comes from color.yaml — never hardcoded.
+function wordToClass(signalTypes, colors) {
+  checkColorsKeys(colors)
+  const seenClasses = new Set()
+  const map = new Map()
+  for (const entry of colors) {
+    if (seenClasses.has(entry.class)) throw new Error(`duplicate color class ${entry.class}`)
+    seenClasses.add(entry.class)
+    for (const word of entry.words) {
+      if (map.has(word)) {
+        throw new Error(`word ${word} appears under classes ${map.get(word)} and ${entry.class}`)
+      }
+      map.set(word, entry.class)
+    }
+  }
+  const used = new Set(signalTypes.flatMap((t) => t.signals))
+  for (const word of used) {
+    if (!map.has(word)) throw new Error(`signal word ${word} has no class in color.yaml`)
+  }
+  for (const word of map.keys()) {
+    if (!used.has(word)) {
+      throw new Error(`color.yaml word ${word} is stale (no signal type uses it)`)
+    }
+  }
+  return map
 }
 
 // rules.yaml closed structs (ADR 0001): known keys only, at every level.
@@ -293,14 +340,16 @@ function topEntry(rows, rulesByNumber, signalsByType) {
   return { default: entry.default, decide: entry.decide }
 }
 
-export function buildArtifacts(indicators, signalTypes, rules) {
+export function buildArtifacts(indicators, signalTypes, rules, colors) {
   if (!Array.isArray(rules)) throw new Error('rules.yaml must be a list of rule entries')
+  if (!Array.isArray(colors)) throw new Error('color.yaml must be a list of class entries')
   const rows = splitTopBinding(indicators)
   checkIndicatorKeys(rows)
   checkIndicatorNames(rows)
   checkSignalTypeKeys(signalTypes)
   checkRulesKeys(rules)
   const signalsByType = new Map(signalTypes.map((t) => [t.type, t.signals]))
+  const wordClasses = wordToClass(signalTypes, colors)
   const rulesByNumber = new Map(rules.map((entry) => [entry.rule, entry]))
   const top = topEntry(rows, rulesByNumber, signalsByType)
   const idRows = withIds(rows)
@@ -328,6 +377,12 @@ export function buildArtifacts(indicators, signalTypes, rules) {
         .map((row) => ruleEntry(row, rulesByNumber, signalsByType)),
       top,
     },
+    // signal-type.json (issue #39): order-preserving over signal-type.yaml
+    // with every word carrying its display class; description dropped.
+    signalType: signalTypes.map((t) => ({
+      type: t.type,
+      signals: t.signals.map((word) => ({ word, class: wordClasses.get(word) })),
+    })),
   }
 }
 
@@ -342,10 +397,20 @@ if (isMain) {
   const indicators = load(readFileSync(join(sourceDir, 'indicator.yaml'), 'utf8'))
   const signalTypes = load(readFileSync(join(sourceDir, 'signal-type.yaml'), 'utf8'))
   const rules = load(readFileSync(join(sourceDir, 'rules.yaml'), 'utf8'))
-  const artifacts = buildArtifacts(indicators, signalTypes, rules)
+  const colors = load(readFileSync(join(sourceDir, 'color.yaml'), 'utf8'))
+  const artifacts = buildArtifacts(indicators, signalTypes, rules, colors)
+  // Explicit map: signalType lands at signal-type.json to match engine-side
+  // naming; the existing four keep their camelCase names.
+  const FILE_NAMES = {
+    schema: 'schema.json',
+    uiSchema: 'uiSchema.json',
+    formData: 'formData.json',
+    rules: 'rules.json',
+    signalType: 'signal-type.json',
+  }
   mkdirSync(outDir, { recursive: true })
   for (const [name, value] of Object.entries(artifacts)) {
-    writeFileSync(join(outDir, `${name}.json`), JSON.stringify(value, null, 2) + '\n')
+    writeFileSync(join(outDir, FILE_NAMES[name]), JSON.stringify(value, null, 2) + '\n')
   }
-  console.log(`wrote schema.json, uiSchema.json, formData.json, rules.json to ${outDir}`)
+  console.log(`wrote schema.json, uiSchema.json, formData.json, rules.json, signal-type.json to ${outDir}`)
 }

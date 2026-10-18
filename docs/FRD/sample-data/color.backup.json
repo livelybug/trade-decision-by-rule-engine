@@ -1,0 +1,22 @@
+{
+  "words": [
+    "多",
+    "空",
+    "NA",
+    "等待",
+    "临界点提醒",
+    "不能空",
+    "不能多",
+    "未就绪"
+  ],
+  "assignments": {
+    "多": "long",
+    "空": "short",
+    "NA": "neutral",
+    "等待": "not-ready",
+    "临界点提醒": "neutral",
+    "不能空": "long",
+    "不能多": "short",
+    "未就绪": "not-ready"
+  }
+}
