@@ -16,9 +16,10 @@
 //   - defaultInput — 零参 CLI 的内置示例输入
 //   CLI 入口是旁边的 cli.js（node cli.js [input.json] [rules.json]
 //   [signal-type.json]，均可选）：argv[2] 缺省用 defaultInput；argv[3]/argv[4]
-//   缺省用旁边 rules.json / signal-type.json；reduced rules 是聚合 only、递归
-//   可嵌套的 REDUCED 规则文件 —— 直接指标的 type/path 与 top.sources 自 input
-//   展开；展开节点表每次运行 dump 到旁边 rules-expanded.json（debug）。
+//   缺省用旁边 default/rules.json / default/signal-type.json；reduced rules
+//   是聚合 only、递归可嵌套的 REDUCED 规则文件 —— 直接指标的 type/path 与
+//   top.sources 自 input 展开；展开节点表每次运行 dump 到旁边
+//   rules-expanded.json（debug）。
 //   Tally keys（每个节点计票的词汇表）逐节点计算：叶子 = 自身 type 的枚举；
 //   聚合 = 票源枚举并集（已列名子聚合贡献 derive∪default，见 ADR 0001）。代码
 //   零枚举字面量 —— 全部词汇自文件流入，机制语言无关。

@@ -45,7 +45,7 @@ const cases = [
 for (const [name, input, expected] of cases) {
   test(`生成的 rules.json：${name}`, async () => {
     const { stdout } = await run(process.execPath,
-      ['cli.js', `sample_config/gen/${input}`, GEN_RULES, 'signal-type.json'],
+      ['cli.js', `sample_config/gen/${input}`, GEN_RULES, 'default/signal-type.json'],
       { cwd: engineDir })
     expect(stdout).toBe(j(expected))
   })
@@ -57,7 +57,7 @@ for (const [name, input, expected] of cases) {
 // ——竞态只被「接受」、不被「依赖」。
 test('生成的 rules.json：S&R 双触发 → 综合 等待（已知竞态，S&R 值不定）', async () => {
   const { stdout } = await run(process.execPath,
-    ['cli.js', 'sample_config/gen/input-sr-double.json', GEN_RULES, 'signal-type.json'],
+    ['cli.js', 'sample_config/gen/input-sr-double.json', GEN_RULES, 'default/signal-type.json'],
     { cwd: engineDir })
   const tree = JSON.parse(stdout)
   expect(['不能空', '不能多']).toContain(tree['S&R(支撑阻力)'])
