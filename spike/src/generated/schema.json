@@ -12,6 +12,10 @@
               "type": "integer",
               "const": 0
             },
+            "type": {
+              "type": "integer",
+              "const": 2
+            },
             "name": {
               "type": "string",
               "const": "EMA89 + DKX"
@@ -33,6 +37,10 @@
             "id": {
               "type": "integer",
               "const": 1
+            },
+            "type": {
+              "type": "integer",
+              "const": 2
             },
             "name": {
               "type": "string",
@@ -56,6 +64,10 @@
               "type": "integer",
               "const": 2
             },
+            "type": {
+              "type": "integer",
+              "const": 3
+            },
             "name": {
               "type": "string",
               "const": "连续 4 根同向线"
@@ -75,6 +87,10 @@
             "id": {
               "type": "integer",
               "const": 3
+            },
+            "type": {
+              "type": "integer",
+              "const": 2
             },
             "name": {
               "type": "string",
@@ -98,6 +114,10 @@
               "type": "integer",
               "const": 4
             },
+            "type": {
+              "type": "integer",
+              "const": 1
+            },
             "name": {
               "type": "string",
               "const": "S&R(支撑阻力)"
@@ -111,6 +131,10 @@
                     "id": {
                       "type": "integer",
                       "const": 5
+                    },
+                    "type": {
+                      "type": "integer",
+                      "const": 4
                     },
                     "name": {
                       "type": "string",
@@ -133,6 +157,10 @@
                     "id": {
                       "type": "integer",
                       "const": 6
+                    },
+                    "type": {
+                      "type": "integer",
+                      "const": 4
                     },
                     "name": {
                       "type": "string",
@@ -160,6 +188,10 @@
               "type": "integer",
               "const": 7
             },
+            "type": {
+              "type": "integer",
+              "const": 5
+            },
             "name": {
               "type": "string",
               "const": "MAs flatten or oscillate no trade"
@@ -179,6 +211,10 @@
             "id": {
               "type": "integer",
               "const": 8
+            },
+            "type": {
+              "type": "integer",
+              "const": 5
             },
             "name": {
               "type": "string",
@@ -200,6 +236,10 @@
               "type": "integer",
               "const": 9
             },
+            "type": {
+              "type": "integer",
+              "const": 1
+            },
             "name": {
               "type": "string",
               "const": "Forecast"
@@ -213,6 +253,10 @@
                     "id": {
                       "type": "integer",
                       "const": 10
+                    },
+                    "type": {
+                      "type": "integer",
+                      "const": 6
                     },
                     "name": {
                       "type": "string",
@@ -233,6 +277,10 @@
                     "id": {
                       "type": "integer",
                       "const": 11
+                    },
+                    "type": {
+                      "type": "integer",
+                      "const": 6
                     },
                     "name": {
                       "type": "string",

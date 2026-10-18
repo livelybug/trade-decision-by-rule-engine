@@ -8,6 +8,8 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "gen": "npm run gen:colors && npm run gen:ui-schemas",
+    "gen:colors": "node scripts/assign-colors.mjs",
     "gen:ui-schemas": "node scripts/gen-ui-schemas.mjs",
     "test": "vitest run"
   },
@@ -26,6 +28,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "js-yaml": "^5.4.2",
     "jsdom": "^30.1.0",
+    "openai": "^7.38.0",
     "oxlint": "^1.81.0",
     "vite": "^8.3.0",
     "vitest": "^5.0.1"
