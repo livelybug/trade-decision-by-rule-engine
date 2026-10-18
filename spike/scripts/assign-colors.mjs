@@ -3,8 +3,10 @@
 // note) plus the script-owned word lists: words missing a class are classified
 // by an LLM — the only LLM call site in the repo — existing assignments always
 // carry over (never re-asked), and words no signal type uses anymore are
-// pruned. The resulting {words, assignments} is cached in color.backup.json so
-// regenerating without changes makes zero API calls. Run via
+// pruned. The resulting {rubric, words, assignments} is cached in
+// color.backup.json (rubric = color.yaml minus `words`), so regenerating
+// without changes makes zero API calls, and any class/color/note/words edit
+// refreshes the backup. Run via
 // `npm run gen:colors` (spike/) or `node scripts/assign-colors.mjs [sourceDir]`
 // (repo root).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -127,10 +129,21 @@ export function formatColorYaml(entries) {
 }
 
 // color.backup.json bytes: 2-space JSON + trailing newline, assignments keyed
-// in the same first-seen word order as `words`.
-export const toBackup = (words, assignments) =>
+// in the same first-seen word order as `words`. The rubric mirrors color.yaml
+// node-for-node minus `words`, so a class/color/note edit marks the backup
+// stale just like a word-list edit — and rubric-only edits still refresh it
+// with zero API calls (no new words ⇒ no LLM).
+export const toBackup = (words, assignments, entries) =>
   JSON.stringify(
-    { words, assignments: Object.fromEntries(words.map((word) => [word, assignments[word]])) },
+    {
+      rubric: entries.map(({ class: className, color, note }) => ({
+        class: className,
+        color,
+        note,
+      })),
+      words,
+      assignments: Object.fromEntries(words.map((word) => [word, assignments[word]])),
+    },
     null,
     2
   ) + '\n'
@@ -172,7 +185,7 @@ export async function runAssignColors({ sourceDir = SOURCE_DIR, llm } = {}) {
   const { entries, words, assignments } = await assignColors(signalTypes, colorEntries, caller)
   const backupPath = join(sourceDir, 'color.backup.json')
   const previous = existsSync(backupPath) ? readFileSync(backupPath, 'utf8') : null
-  const backup = toBackup(words, assignments)
+  const backup = toBackup(words, assignments, entries)
   writeFileSync(join(sourceDir, 'color.yaml'), formatColorYaml(entries))
   if (backup !== previous) writeFileSync(backupPath, backup)
   console.log(
