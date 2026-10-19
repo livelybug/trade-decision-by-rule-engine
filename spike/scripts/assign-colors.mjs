@@ -44,15 +44,41 @@ function checkColorEntries(entries) {
   }
 }
 
+// Fail closed on malformed signal-type.yaml, mirroring gen-ui-schemas.mjs'
+// checkSignalTypeKeys (plus type/signals shape): a missing, typo'd, or scalar
+// signals key must stop the run naming the type — before any planning or
+// write — instead of silently meaning "this type has no signals" and pruning
+// every curated word from color.yaml (issue #51).
+const SIGNAL_TYPE_KEYS = new Set(['type', 'signals', 'description'])
+
+function checkSignalTypes(entries) {
+  if (!Array.isArray(entries)) throw new Error('signal-type.yaml must be a list of type entries')
+  for (const entry of entries) {
+    for (const key of Object.keys(entry)) {
+      if (!SIGNAL_TYPE_KEYS.has(key)) {
+        throw new Error(`unknown key ${key} for signal type ${entry.type}`)
+      }
+    }
+    if (entry.type === undefined) throw new Error('signal type entry is missing "type"')
+    if (!Array.isArray(entry.signals)) {
+      throw new Error(`signals for signal type ${entry.type} must be a list`)
+    }
+    if (entry.signals.some((word) => typeof word !== 'string')) {
+      throw new Error(`signals for signal type ${entry.type} must contain only strings`)
+    }
+  }
+}
+
 // Compares the current words (first-seen union of every type's signals) with
 // the word→class assignments in color.yaml: todo needs an LLM call, stale gets
 // pruned.
 export function planAssignment(signalTypes, colorEntries) {
+  checkSignalTypes(signalTypes)
   checkColorEntries(colorEntries)
   const current = new Set()
   const words = []
   for (const { signals } of signalTypes) {
-    for (const word of signals ?? []) {
+    for (const word of signals) {
       if (!current.has(word)) {
         current.add(word)
         words.push(word)

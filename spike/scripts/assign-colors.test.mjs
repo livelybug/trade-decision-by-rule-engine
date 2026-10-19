@@ -114,6 +114,36 @@ test('color.yaml validation fails closed: unknown key, duplicate class, word und
   )
 })
 
+test('signal-type validation fails closed: unknown key, missing type, missing/scalar/non-string signals', () => {
+  const typoKey = clone(signalTypes)
+  typoKey[1] = { type: 2, signal: ['多', '空', 'NA', '等待'] }
+  expect(() => planAssignment(typoKey, colorEntries)).toThrow('unknown key signal for signal type 2')
+
+  const missingType = clone(signalTypes)
+  delete missingType[1].type
+  expect(() => planAssignment(missingType, colorEntries)).toThrow(
+    'signal type entry is missing "type"'
+  )
+
+  const missingSignals = clone(signalTypes)
+  delete missingSignals[1].signals
+  expect(() => planAssignment(missingSignals, colorEntries)).toThrow(
+    'signals for signal type 2 must be a list'
+  )
+
+  const scalarSignals = clone(signalTypes)
+  scalarSignals[1].signals = '多'
+  expect(() => planAssignment(scalarSignals, colorEntries)).toThrow(
+    'signals for signal type 2 must be a list'
+  )
+
+  const nonStringSignals = clone(signalTypes)
+  nonStringSignals[1].signals = ['多', 2]
+  expect(() => planAssignment(nonStringSignals, colorEntries)).toThrow(
+    'signals for signal type 2 must contain only strings'
+  )
+})
+
 // ── assignColors (pure, injected fake LLM — no network) ──
 
 test('rubric is built from color.yaml class/note lines; new word appended to its class', async () => {
@@ -249,6 +279,29 @@ test('rejected LLM answer: color.yaml and color.backup.json both untouched', asy
   await expect(
     runAssignColors({ sourceDir: dir, llm: async () => '看多' })
   ).rejects.toThrow('LLM answered "看多" for word "强势突破" — not a class in color.yaml')
+  expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(yamlBefore)
+  expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(backupBefore)
+  expect(logs).toEqual([])
+})
+
+// Issue #51's destructive prune: a `signals:` → `signal:` typo used to mean
+// "type 2 has no signals", so 多/空 went stale and were wiped from color.yaml
+// with exit 0. Validation must fire — naming the type — before any write.
+test('malformed signal-type.yaml: named error before any write, color.yaml and color.backup.json untouched', async () => {
+  const dir = fixtureDir({
+    signalTypeYaml: readFileSync(join(SAMPLE_DIR, 'signal-type.yaml'), 'utf8').replace(
+      '  signals: [多, 空, NA, 等待]',
+      '  signal: [多, 空, NA, 等待]'
+    ),
+  })
+  writeFileSync(join(dir, 'color.backup.json'), '{"words":["多"],"assignments":{"多":"long"}}\n')
+  const yamlBefore = readFileSync(join(dir, 'color.yaml'), 'utf8')
+  const backupBefore = readFileSync(join(dir, 'color.backup.json'), 'utf8')
+  const calls = []
+  await expect(
+    runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
+  ).rejects.toThrow('unknown key signal for signal type 2')
+  expect(calls).toHaveLength(0)
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(yamlBefore)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(backupBefore)
   expect(logs).toEqual([])
