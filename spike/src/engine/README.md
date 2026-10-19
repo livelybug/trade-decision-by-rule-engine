@@ -33,8 +33,9 @@ the two expected-value snapshots; `sample_config/` and `failed-config/` keep
 their own foldered groups.
 
 `npm test` (from `spike/`, vitest) executes every pairing below:
-`cli.samples.test.js` runs cases 2–9 plus `sample_config/5` and asserts stdout
-byte-for-byte against the expected outputs in this README — so every sample
+`cli.samples.test.js` runs cases 2–10 and asserts stdout byte-for-byte against
+the expected outputs in this README (case 10 = `sample_config/5`, whose
+expectation lives in the test itself) — so every sample
 `*.json` under this directory is regression-covered (the script-default set is
 covered by `cli.test.js`; the expand/build snapshots and the fail-fast
 fixtures by `index.test.js`).
@@ -43,10 +44,12 @@ Three-file contract (ADR 0002): input leaves embed their signal type
 (`{"signal": "多", "type": 2}`); rules files carry no signal vocabulary;
 `signal-type.json` — a JSON transcription of
 `docs/FRD/sample-data/signal-type.yaml` (descriptions dropped), one copy per
-sample directory (`default/`, each `pairings/N`, each `sample_config/N`) —
+sample directory that uses it (`default/` and `sample_config/5/`) —
 supplies each type's enumeration. The legacy samples
-(`long`/`short`/`wait` values, not in the FRD enumeration) pair with each
-folder's `signal-type-legacy.json` copy, their companion table.
+(`long`/`short`/`wait` values, not in the FRD enumeration) pair with the
+legacy table instead — one byte-copy per folder: `signal-type-legacy.json`
+in each `pairings/N`, and the same table under the plain `signal-type.json`
+name in `sample_config/3/` and `sample_config/4/`.
 
 ## Expected outputs
 
