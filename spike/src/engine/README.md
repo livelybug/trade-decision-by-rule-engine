@@ -20,13 +20,22 @@ cd src/engine        # resolve node_modules by walking up to spike/
 
 node cli.js [input.json] [rules.json] [signal-type.json]   # all args optional
 
-node cli.js                                  # default input + default rules (rules.json)
-node cli.js "" rules.json signal-type.json   # all three explicit ("" → built-in input)
+node cli.js                                                   # default input + default trio (default/)
+node cli.js "" default/rules.json default/signal-type.json    # all three explicit ("" → built-in input)
 ```
 
+Fixture layout: `default/` holds the zero-arg CLI defaults (`rules.json` +
+`signal-type.json`; the default input stays built into `index.js`); each of
+`pairings/2` … `pairings/7` is one self-contained Expected-outputs trio
+(input + rules + signal-type, numbered to the case list below — shared files
+are byte-copied per folder, drift accepted per ADR 0002); `snapshots/` holds
+the two expected-value snapshots; `sample_config/` and `failed-config/` keep
+their own foldered groups.
+
 `npm test` (from `spike/`, vitest) executes every pairing below:
-`cli.samples.test.js` runs cases 2–9 plus `sample_config/5` and asserts stdout
-byte-for-byte against the expected outputs in this README — so every sample
+`cli.samples.test.js` runs cases 2–10 and asserts stdout byte-for-byte against
+the expected outputs in this README (case 10 = `sample_config/5`, whose
+expectation lives in the test itself) — so every sample
 `*.json` under this directory is regression-covered (the script-default set is
 covered by `cli.test.js`; the expand/build snapshots and the fail-fast
 fixtures by `index.test.js`).
@@ -35,9 +44,12 @@ Three-file contract (ADR 0002): input leaves embed their signal type
 (`{"signal": "多", "type": 2}`); rules files carry no signal vocabulary;
 `signal-type.json` — a JSON transcription of
 `docs/FRD/sample-data/signal-type.yaml` (descriptions dropped), one copy per
-sample directory — supplies each type's enumeration. The legacy samples
-(`long`/`short`/`wait` values, not in the FRD enumeration) pair with
-`signal-type-legacy.json`, their companion table.
+sample directory that uses it (`default/` and `sample_config/5/`) —
+supplies each type's enumeration. The legacy samples
+(`long`/`short`/`wait` values, not in the FRD enumeration) pair with the
+legacy table instead — one byte-copy per folder: `signal-type-legacy.json`
+in each `pairings/N`, and the same table under the plain `signal-type.json`
+name in `sample_config/3/` and `sample_config/4/`.
 
 ## Expected outputs
 
@@ -60,7 +72,8 @@ with the others at top, so the conflict rule applies and `overall` degrades to
 }
 ```
 
-**2. `input-rsi-long.json` + `rules-legacy.json` + `signal-type-legacy.json`**
+**2. `pairings/2/` — `input-rsi-long.json` + `rules-legacy.json` +
+`signal-type-legacy.json`**
 (all four indicators agree, so the conflict rule doesn't block):
 
 ```json
@@ -73,7 +86,8 @@ with the others at top, so the conflict rule applies and `overall` degrades to
 }
 ```
 
-**3. `input-timing-probe.json` + `rules-legacy.json` + `signal-type-legacy.json`**
+**3. `pairings/3/` — `input-timing-probe.json` + `rules-legacy.json` +
+`signal-type-legacy.json`**
 (`macd`/`rsi = wait`; `boll` = 2-of-3 long, `vol` = 2-of-2 long):
 
 ```json
@@ -94,7 +108,8 @@ priority-1 top rules see those facts when tallying (top tally `{long: 2, short: 
 first, each bucket fully completing before the next starts, so this ordering is
 guaranteed by the API.
 
-**4. `input-nested.json` + `rules-nested.json` + `signal-type-legacy.json`**
+**4. `pairings/4/` — `input-nested.json` + `rules-nested.json` +
+`signal-type-legacy.json`**
 (three levels: `boll` →
 `speed{fast,slow}` + `range{high,low}` plus one direct leaf `mid`. `speed` = 2-of-2
 long; `range` = 1 long / 1 wait → no consensus → `wait`; `boll` tallies its direct
@@ -115,7 +130,7 @@ conflicts, so `overall: wait`):
 }
 ```
 
-**5. `input-nested-timing-probe.json` + `rules-nested.json` +
+**5. `pairings/5/` — `input-nested-timing-probe.json` + `rules-nested.json` +
 `signal-type-legacy.json`** (depth version of the
 timing probe: `macd`/`rsi` and `boll`'s direct leaf are `wait`, so `boll` only
 reaches `long: 2` if both child votes — `speed`, `range` — were already derived.
@@ -138,7 +153,7 @@ That is exactly the depth-200 bucket completing before `boll`'s depth-100 tally)
 If the depth ordering broke, the child refs would fall back to `wait`,
 `boll`'s tally would be `{wait: 3}`, and `boll`/`overall` would both be `wait`.
 
-**6. `input-nested-missing.json` + `rules-nested.json` +
+**6. `pairings/6/` — `input-nested-missing.json` + `rules-nested.json` +
 `signal-type-legacy.json`** (the rules list `range`
 under `boll` but the input omits it: the node is kept, its tally is all zeros, no
 derive rule fires, and it degrades to its `default` — both as `boll`'s vote and in
@@ -158,7 +173,8 @@ the output):
 }
 ```
 
-**7. `input-rsi-long.json` + `rules-nested.json` + `signal-type-legacy.json`**
+**7. `pairings/7/` — `input-rsi-long.json` + `rules-nested.json` +
+`signal-type-legacy.json`**
 (the rules declare `boll` sub-aggregates `speed`/`range` that this flat input
 lacks, so both degrade to `wait` votes, while the unnamed leaves
 `upper`/`mid`/`lower` still count individually: boll tally `{long: 2, wait: 3}`
@@ -228,7 +244,7 @@ the `indicator.yaml` names (same shape as `sample_config/5`). One command,
 reproducible as-is (from this directory, `spike/src/engine/`):
 
 ```bash
-node cli.js sample_config/gen/input-majority.json ../generated/rules.json signal-type.json
+node cli.js sample_config/gen/input-majority.json ../generated/rules.json default/signal-type.json
 ```
 
 All seven scenarios (`cli.gen.test.js`, part of `npm test` from `spike/`):
@@ -259,20 +275,20 @@ Every JSON file under this directory (recursively) is regression-covered by
 
 | Fixture | Test | How it's exercised |
 |---|---|---|
-| `rules.json` + `signal-type.json` (script-default trio, with the built-in input) | `index.test.js`, `cli.test.js` | expand/build snapshots (deep-equal); zero-arg and explicit-arg (`"" rules.json signal-type.json`) subprocess stdout, byte-asserted |
-| `input-rsi-long.json` / `input-timing-probe.json` × `rules-legacy.json` + `signal-type-legacy.json` | `cli.samples.test.js` cases 2–3 | subprocess stdout byte-asserted against Expected outputs 2–3 |
-| `input-nested.json` / `input-nested-timing-probe.json` / `input-nested-missing.json` / `input-rsi-long.json` × `rules-nested.json` + `signal-type-legacy.json` | `cli.samples.test.js` cases 4–7 | subprocess stdout byte-asserted against Expected outputs 4–7 |
+| `default/rules.json` + `default/signal-type.json` (script-default trio, with the built-in input) | `index.test.js`, `cli.test.js` | expand/build snapshots (deep-equal); zero-arg and explicit-arg (`"" default/rules.json default/signal-type.json`) subprocess stdout, byte-asserted |
+| `pairings/2/` (input-rsi-long + rules-legacy), `pairings/3/` (input-timing-probe + rules-legacy), each + `signal-type-legacy.json` | `cli.samples.test.js` cases 2–3 | subprocess stdout byte-asserted against Expected outputs 2–3 |
+| `pairings/4/`–`pairings/7/` (input-nested / input-nested-timing-probe / input-nested-missing / input-rsi-long + `rules-nested.json` + `signal-type-legacy.json`) | `cli.samples.test.js` cases 4–7 | subprocess stdout byte-asserted against Expected outputs 4–7 |
 | `sample_config/3/`, `sample_config/4/`, `sample_config/5/` | `cli.samples.test.js` cases 8–10 | subprocess stdout byte-asserted |
 | `sample_config/gen/input-*.json` (7 scenarios) | `cli.gen.test.js` | subprocess stdout against the **generated** `../generated/rules.json` (table above) |
 | `failed-config/repro-27/`, `repro-28/`, `cross-type/` | `index.test.js` | load-time fail-fast: `expandRules` throws naming the indicator; `cross-type` + `repro-27/input-absent.json` pins the empty-tally-key wide gate (no throw) |
-| `rules-expanded-snapshot.json` + `rules-engine-snapshot.json` | `index.test.js` | expected values of the snapshot tests — never run as inputs |
+| `snapshots/rules-expanded-snapshot.json` + `snapshots/rules-engine-snapshot.json` | `index.test.js` | expected values of the snapshot tests — never run as inputs |
 
 `rules-expanded.json` is not a fixture — it is the untracked, gitignored debug
 dump rewritten on every CLI run (see How it works).
 
 ## How it works
 
-`src/engine/index.js` is generic machinery — every strategy decision lives in `rules.json`.
+`src/engine/index.js` is generic machinery — every strategy decision lives in `default/rules.json`.
 The code has five sections; a run is this pipeline:
 
 ```
@@ -348,13 +364,14 @@ aggregates read `<name>-signal` (falling back to their `default`); an aggregate
 with named children renders `{signal, <child>: recursive}` instead of a scalar;
 directs read their path; and `overall` is the fired `trade` event's action or
 `top.default`. The result is `{ tree, events, overall }`. `cli.js` resolves the
-three argv files (defaults: built-in input, `rules.json` / `signal-type.json`
-next to the script), dumps the expanded node table, and prints the tree.
+three argv files (defaults: built-in input, `default/rules.json` /
+`default/signal-type.json` next to the script), dumps the expanded node table,
+and prints the tree.
 
 ## Changing the rules
 
-[`rules.json`](./rules.json) is a **reduced** rule file — it holds only what
-cannot be inferred from the input:
+[`default/rules.json`](./default/rules.json) is a **reduced** rule file — it holds
+only what cannot be inferred from the input:
 
 - `indicators[]` — aggregate indicators only: `name`, `default`, and `derive[]`
   vote thresholds (`type` and `path` are filled in automatically). A derive entry
@@ -363,8 +380,8 @@ cannot be inferred from the input:
   ANDed conditions, mirroring `top.decide`'s `when` — that is how `vol`'s
   derives require `等待 = 0` (a filter's 等待 vote vetoes the direction, 否决).
   An entry may carry its own nested `indicators[]` of the same shape,
-  recursively — that is how `rules-nested.json` makes `boll` count `speed` and
-  `range` as sub-aggregates
+  recursively — that is how `pairings/4`–`7`'s `rules-nested.json` makes `boll`
+  count `speed` and `range` as sub-aggregates
 - `priority` (on each aggregate indicator) and `top.priority` — each rule group's
   evaluation priority. Optional: the default is `depth × 100` (top-level aggregates
   100, their children 200, …) with `top.priority` defaulting to 1. Every
@@ -377,8 +394,8 @@ cannot be inferred from the input:
 - every `default` (aggregates, sub-aggregates, `top`) is **required** — the
   code carries no enumeration literals, so there is no built-in fallback value
 - each node's tally key is derived from the leaves' `type` via
-  `signal-type.json` (third CLI arg, default `signal-type.json` next to the
-  script)
+  `signal-type.json` (third CLI arg, default `default/signal-type.json` next
+  to the script)
 
 At startup `index.js` expands this into the full config:
 
@@ -408,8 +425,8 @@ entries mutually exclusive — when several fire, the first event wins.
 
 Edit the JSON and rerun — no code change needed. Or keep several rule sets side by
 side and pick one per run by passing it as the second argument (paths are resolved
-relative to the current directory; the defaults `rules.json` and `signal-type.json`
-live next to the script):
+relative to the current directory; the defaults `default/rules.json` and
+`default/signal-type.json` live next to the script):
 
 ```bash
 node cli.js my-input.json my-rules.json my-signal-type.json
@@ -439,7 +456,7 @@ whose enumeration in `signal-type.json` defines what it may vote:
 ```
 
 Groups can nest arbitrarily deep. Combined with nested rules
-(`rules-nested.json`), inner groups become
+(`pairings/4/rules-nested.json`), inner groups become
 sub-aggregates: `boll`'s `speed`/`range` each derive their own vote first,
 then cast exactly one vote each in `boll`'s tally (while the direct leaf
 `mid` counts individually):

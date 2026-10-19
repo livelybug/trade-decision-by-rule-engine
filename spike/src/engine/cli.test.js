@@ -14,6 +14,6 @@ test('端到端：零参与带参运行 stdout 逐字节 = 期望输出', async 
   }, null, 2) + '\n'
   const zeroArg = await run(process.execPath, ['cli.js'], { cwd: engineDir })
   expect(zeroArg.stdout).toBe(expected)
-  const explicit = await run(process.execPath, ['cli.js', '', 'rules.json', 'signal-type.json'], { cwd: engineDir })
+  const explicit = await run(process.execPath, ['cli.js', '', 'default/rules.json', 'default/signal-type.json'], { cwd: engineDir })
   expect(explicit.stdout).toBe(expected)
 })

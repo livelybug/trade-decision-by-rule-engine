@@ -1,0 +1,38 @@
+{
+  "indicators": [
+    {
+      "name": "boll", "priority": 100, "default": "wait",
+      "derive": [
+        { "signal": "long",  "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "short", "operator": "greaterThanInclusive", "value": 2 }
+      ]
+    },
+    {
+      "name": "vol", "priority": 100, "default": "wait",
+      "derive": [
+        { "signal": "long",  "when": [
+          { "signal": "long", "operator": "equal", "value": 2 },
+          { "signal": "wait", "operator": "equal", "value": 0 }
+        ]},
+        { "signal": "short", "when": [
+          { "signal": "short", "operator": "equal", "value": 2 },
+          { "signal": "wait",  "operator": "equal", "value": 0 }
+        ]}
+      ]
+    }
+  ],
+  "top": {
+    "priority": 1,
+    "default": "wait",
+    "decide": [
+      { "signal": "long",  "when": [
+        { "signal": "long",  "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "short", "operator": "equal", "value": 0 }
+      ]},
+      { "signal": "short", "when": [
+        { "signal": "short", "operator": "greaterThanInclusive", "value": 2 },
+        { "signal": "long",  "operator": "equal", "value": 0 }
+      ]}
+    ]
+  }
+}

@@ -1,8 +1,8 @@
 // index.test.js — 引擎模块（原 tests/rule-verify/trade-fixed.test.js，#38 移植）
 // 的行为锚点：移植后必须原样通过。四层钉住（对应引擎的三处 seam + run 包装器）：
-//   1. expandRules(默认三件套) ≡ rules-expanded-snapshot.json —— 节点表/计票键/
-//      sources 逐字段（叶子判定 subtreeUnion/isLeaf 的行为面）
-//   2. buildRules 装载后 engine.rules 快照 ≡ rules-engine-snapshot.json —— derive
+//   1. expandRules(默认三件套) ≡ snapshots/rules-expanded-snapshot.json —— 节点表/
+//      计票键/sources 逐字段（叶子判定 subtreeUnion/isLeaf 的行为面）
+//   2. buildRules 装载后 engine.rules 快照 ≡ snapshots/rules-engine-snapshot.json —— derive
 //      与 top.decide 的条件构造（fact/params/path/operator/value 逐字段）
 //   3. 计票键引用断言：引用 ∉ 键 → throw 含指标名（复用 failed-config #27/#28
 //      夹具）；空键（子树缺席）→ 改对照全枚举并集，宽门放行不 throw
@@ -15,10 +15,10 @@
 //   node --input-type=module -e 'import{readFileSync as r,writeFileSync as w}from"node:fs";
 //   import{Engine}from"json-rules-engine";import{expandRules,buildRules,defaultInput}
 //   from"./src/engine/index.js";const j=f=>JSON.parse(r(f,"utf8"));const st=new Map(
-//   j("src/engine/signal-type.json").map(e=>[e.type,e.signals]));const cfg=expandRules(
-//   j("src/engine/rules.json"),defaultInput,st);w("src/engine/rules-expanded-snapshot.json",
+//   j("src/engine/default/signal-type.json").map(e=>[e.type,e.signals]));const cfg=expandRules(
+//   j("src/engine/default/rules.json"),defaultInput,st);w("src/engine/snapshots/rules-expanded-snapshot.json",
 //   JSON.stringify(cfg,null,2)+"\n");const e=new Engine();buildRules(e,cfg);w(
-//   "src/engine/rules-engine-snapshot.json",JSON.stringify(e.rules.map(x=>x.toJSON(false)),null,2)+"\n")'
+//   "src/engine/snapshots/rules-engine-snapshot.json",JSON.stringify(e.rules.map(x=>x.toJSON(false)),null,2)+"\n")'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Engine } from 'json-rules-engine'
@@ -26,18 +26,18 @@ import { expect, test } from 'vitest'
 import { buildRules, defaultInput, expandRules, registerSuccessHandler, registerTallyFact, runEngine } from './index.js'
 
 const read = rel => JSON.parse(fs.readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'))
-const signalTypes = new Map(read('signal-type.json').map(e => [e.type, e.signals]))
-const expandDefault = () => expandRules(read('rules.json'), defaultInput, signalTypes)
+const signalTypes = new Map(read('default/signal-type.json').map(e => [e.type, e.signals]))
+const expandDefault = () => expandRules(read('default/rules.json'), defaultInput, signalTypes)
 const fixture = rel => read(`failed-config/${rel}`)
 
-test('expandRules：默认三件套节点表 ≡ rules-expanded-snapshot.json（计票键/sources 行为锚）', () => {
-  expect(expandDefault()).toEqual(read('rules-expanded-snapshot.json'))
+test('expandRules：默认三件套节点表 ≡ snapshots/rules-expanded-snapshot.json（计票键/sources 行为锚）', () => {
+  expect(expandDefault()).toEqual(read('snapshots/rules-expanded-snapshot.json'))
 })
 
-test('buildRules：装载后规则形状 ≡ rules-engine-snapshot.json（条件构造行为锚）', () => {
+test('buildRules：装载后规则形状 ≡ snapshots/rules-engine-snapshot.json（条件构造行为锚）', () => {
   const engine = new Engine()
   buildRules(engine, expandDefault())
-  expect(engine.rules.map(r => r.toJSON(false))).toEqual(read('rules-engine-snapshot.json'))
+  expect(engine.rules.map(r => r.toJSON(false))).toEqual(read('snapshots/rules-engine-snapshot.json'))
 })
 
 test('计票键断言：引用 ∉ 所在节点计票键 → throw 且报错含指标名（#27/#28 夹具）', () => {
@@ -57,7 +57,7 @@ test('计票键断言：空键（子树缺席）→ 宽门放行，不 throw（#
 })
 
 test('runEngine：默认三件套 → {tree, events, overall}；无 trade 命中 → overall = top.default', async () => {
-  const { tree, events, overall } = await runEngine(defaultInput, read('rules.json'), read('signal-type.json'))
+  const { tree, events, overall } = await runEngine(defaultInput, read('default/rules.json'), read('default/signal-type.json'))
   expect(tree).toEqual({ macd: '多', rsi: '空', boll: '多', vol: '等待', overall: '等待' })
   expect(overall).toBe('等待')
   expect(events).toEqual([{ type: 'derived', params: { indicator: 'boll', signal: '多' } }])  // 仅 boll 派生票；vol 降级 default

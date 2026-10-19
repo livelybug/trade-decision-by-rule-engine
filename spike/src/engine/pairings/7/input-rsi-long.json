@@ -1,0 +1,15 @@
+{
+  "signals": {
+    "macd": { "signal": "long", "type": 2 },
+    "rsi":  { "signal": "long", "type": 2 },
+    "boll": {
+      "upper": { "signal": "wait", "type": 2 },
+      "mid":   { "signal": "long", "type": 2 },
+      "lower": { "signal": "long", "type": 2 }
+    },
+    "vol": {
+      "obv": { "signal": "long", "type": 2 },
+      "vr":  { "signal": "long", "type": 2 }
+    }
+  }
+}
