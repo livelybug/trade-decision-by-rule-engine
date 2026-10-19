@@ -108,11 +108,12 @@ const buildRubric = (entries, word) =>
     .map((entry) => entry.class)
     .join('/')}），不要任何其他文字。`
 
-// Classifies the todo words via llm(rubric, word) and returns the rewritten
-// color.yaml entries plus the backup payload. Existing assignments are never
-// re-asked, and a rejected answer throws here — before anything is written.
-export async function assignColors(signalTypes, colorEntries, llm) {
-  const plan = planAssignment(signalTypes, colorEntries)
+// Classifies the plan's todo words via llm(rubric, word) and returns the
+// rewritten color.yaml entries plus the backup payload. Takes the plan its
+// caller computed (validation already ran inside planAssignment), so it is
+// never recomputed here. Existing assignments are never re-asked, and a
+// rejected answer throws here — before anything is written.
+export async function assignColors(plan, colorEntries, llm) {
   const classes = new Set(colorEntries.map((entry) => entry.class))
   const answers = new Map()
   for (const word of plan.todo) {
@@ -132,7 +133,7 @@ export async function assignColors(signalTypes, colorEntries, llm) {
   }))
   const assignments = {}
   for (const word of plan.words) assignments[word] = answers.get(word) ?? plan.assigned[word]
-  return { entries, words: plan.words, assignments }
+  return { entries, words: plan.words, assignments, todo: plan.todo.length, stale: plan.stale.length }
 }
 
 // Canonical color.yaml bytes: one node per class, keys class/color/note/words,
@@ -208,15 +209,17 @@ export async function runAssignColors({ sourceDir = SOURCE_DIR, llm } = {}) {
   // Only construct the real caller when there is something to ask: the
   // no-new-words path must work (and stay offline) without any API key.
   const caller = llm ?? (plan.todo.length > 0 ? await makeLlm() : undefined)
-  const { entries, words, assignments } = await assignColors(signalTypes, colorEntries, caller)
+  const { entries, words, assignments, todo, stale } = await assignColors(
+    plan,
+    colorEntries,
+    caller
+  )
   const backupPath = join(sourceDir, 'color.backup.json')
   const previous = existsSync(backupPath) ? readFileSync(backupPath, 'utf8') : null
   const backup = toBackup(words, assignments, entries)
   writeFileSync(join(sourceDir, 'color.yaml'), formatColorYaml(entries))
   if (backup !== previous) writeFileSync(backupPath, backup)
-  console.log(
-    `colors: assigned ${plan.todo.length} new word(s), pruned ${plan.stale.length} stale word(s)`
-  )
+  console.log(`colors: assigned ${todo} new word(s), pruned ${stale} stale word(s)`)
   console.log(
     previous === null
       ? 'colors: backup written'

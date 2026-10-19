@@ -150,7 +150,7 @@ test('rubric is built from color.yaml class/note lines; new word appended to its
   const types = [{ type: 2, signals: ['多', '新词'] }]
   const asked = []
   const { entries, words, assignments } = await assignColors(
-    types,
+    planAssignment(types, colorEntries),
     colorEntries,
     async (rubric, word) => {
       asked.push([rubric, word])
@@ -173,7 +173,7 @@ test('rubric is built from color.yaml class/note lines; new word appended to its
 test('hallucinated answer throws with word and answer, nothing returned', async () => {
   const types = [{ type: 2, signals: ['多', '新词'] }]
   await expect(
-    assignColors(types, colorEntries, async () => 'bullish')
+    assignColors(planAssignment(types, colorEntries), colorEntries, async () => 'bullish')
   ).rejects.toThrow('LLM answered "bullish" for word "新词" — not a class in color.yaml')
 })
 
