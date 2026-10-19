@@ -149,7 +149,7 @@ test('signal-type validation fails closed: unknown key, missing type, missing/sc
 test('rubric is built from color.yaml class/note lines; new word appended to its class', async () => {
   const types = [{ type: 2, signals: ['多', '新词'] }]
   const asked = []
-  const { entries, words, assignments } = await assignColors(
+  const { entries, words, assignments, todoCount, staleCount } = await assignColors(
     planAssignment(types, colorEntries),
     colorEntries,
     async (rubric, word) => {
@@ -168,6 +168,8 @@ test('rubric is built from color.yaml class/note lines; new word appended to its
   expect(entries.find((e) => e.class === 'neutral').words).toEqual(['新词'])
   expect(words).toEqual(['多', '新词'])
   expect(assignments).toEqual({ 多: 'long', 新词: 'neutral' })
+  expect(todoCount).toBe(1)
+  expect(staleCount).toBe(7)
 })
 
 test('hallucinated answer throws with word and answer, nothing returned', async () => {
