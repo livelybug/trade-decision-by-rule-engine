@@ -24,7 +24,7 @@
 
 ### 4.1 结论横幅（吸顶，桌面/手机常驻）
 
-- 大字结论（枚举色 + 文字，如「做多」）。
+- 大字结论（信号词颜色 + 文字，如「多」）。
 - 计数条：按信号词原样计数（多 12 · 空 5 · 等待 3 …），桶数量随配置增长；颜色随信号词→颜色映射（见 §6）。
 - 录入进度：`87 / 120`（值≠未输入的行数 / 总行数）。
 - 可展开「命中规则」详情：触发规则名 + 条件摘要。
@@ -38,7 +38,7 @@
 
 ### 4.3 指标列表
 
-- 按类别分组；组头可折叠，显示该组小结计数（各枚举值行数）。
+- 按类别分组；组头可折叠，显示该组小结计数（各信号词行数）。
 - 行内元素：指标名 + 信号控件（见 §5.1）。
 - 二级指标：缩进展示，父行可展开/折叠子行。
 - `rollup` 指标：父行为只读展示（汇总结果 + 标记），无录入控件。
@@ -63,7 +63,7 @@
 ## 6. 视觉与颜色语义
 
 - 默认映射（按四类）：**红 = long（多 / 不能空），绿 = short（空 / 不能多），灰 = neutral（NA / 临界点提醒，兼未知词兜底），琥珀 = not-ready（等待 / 未就绪）**（中文市场惯例）；映射本身在配置中，可整体替换。
-- 结论横幅与行内信号用同一套枚举色，全局一致。
+- 结论横幅与行内信号用同一套信号词→颜色映射，全局一致。
 
 ## 7. 响应式断点要求
 
@@ -72,7 +72,7 @@
 ## 8. 原型 mock 数据
 
 - 指标清单：约 120 行（对齐 §4.1 进度示例），含类别分组、父子层级、`rollup` / `manual` 语义混合。
-- 信号枚举：默认集 做多 / 做空 / 观望 + 红 / 绿 / 灰 颜色映射（见 §6）。
+- 信号枚举：各信号类型的取值集（见下方「一、信号类型」）；颜色用 §6 四类映射。
 - 综合结论与命中规则：假数据，形状对齐 §3（结论枚举值；规则名 + 条件摘要）。
 
 ```markdown
@@ -81,16 +81,22 @@
 
 ```yaml
 - type: 1
+  signals: []
+  description: 由子指标共同决定
+- type: 2
   signals: [多, 空, NA, 等待]
   description: 明确方向性信号
-- type: 2
+- type: 3
   signals: [临界点提醒, NA]
   description: 提示关键位置或转折可能
-- type: 3
+- type: 4
   signals: [不能空, 不能多, NA, 等待]
   description: 限制方向性操作
-- type: 4
+- type: 5
   signals: [NA, 等待]
+  description: 仅用于过滤或条件判断
+- type: 6
+  signals: [NA, 未就绪]
   description: 仅用于过滤或条件判断
 ```
 
@@ -101,30 +107,33 @@
 
 ```yaml
 - name: EMA89 + DKX
-  type: 1
-- name: HHHL / LHLL
-  type: 1
-- name: 连续 4 根同向线
   type: 2
-- name: Dows 123
-  type: 1
-- name: S&R（支撑阻力）
+- name: HHHL / LHLL
+  type: 2
+- name: 连续 4 根同向线
   type: 3
+- name: Dows 123
+  type: 2
+- name: S&R（支撑阻力）
+  type: 1
   note: 由下方两个子指标共同决定
   children:
     - name: No short fall close to S
-      type: 3
-    - name: No long up close to R
-      type: 3
-- name: MAs flatten or oscillate no trade
-  type: 4
-- name: MAs of TF of one level higher flatten or oscillate no trade
-  type: 4
-- name: Expected price movement for TP and SL
-  type: 4
-  children:
-    - name: SL too small
       type: 4
+    - name: No long up close to R
+      type: 4
+- name: MAs flatten or oscillate no trade
+  type: 5
+- name: MAs of TF of one level higher flatten or oscillate no trade
+  type: 5
+- name: Forecast
+  type: 1
+  note: 由下方两个子指标共同决定
+  children:
+    - name: Expected price movement
+      type: 6
+    - name: SL too small
+      type: 6
 
 ```
 
