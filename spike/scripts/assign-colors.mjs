@@ -1,17 +1,17 @@
 // Assigns every signal word of docs/FRD/sample-data/signal-type.yaml a display
 // class (issue #39). color.yaml carries the human-owned rubric (class/color/
-// note) plus the script-owned word lists: words missing a class are classified
-// by an LLM — the only LLM call site in the repo — existing assignments always
-// carry over (never re-asked), and words no signal type uses anymore are
-// pruned. The resulting {rubric, words, assignments} is cached in
-// color.backup.json (rubric = color.yaml minus `words`), so regenerating
-// without changes makes zero API calls, and any class/color/note/words edit
-// refreshes the backup. Run via
+// note) plus the script-owned word lists; color.backup.json is the drift
+// detector (#61 Task 2 / #58 Part 3): each run deep-compares the rubric against
+// backup.rubric and the word lists against the signal union — any drift (a
+// rubric edit, a word change, a missing or unparseable backup) discards the
+// existing word lists and re-asks the LLM — the only LLM call site in the
+// repo — for EVERY word from scratch; a clean run makes zero API calls. Run via
 // `npm run gen:colors` (spike/) or `node scripts/assign-colors.mjs [sourceDir]`
 // (repo root).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { load } from 'js-yaml'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
@@ -112,8 +112,10 @@ const buildRubric = (entries, word) =>
 // rewritten color.yaml entries plus the words/assignments that toBackup
 // consumes downstream, along with the todoCount/staleCount counts for the
 // caller's log line. Takes the plan its caller computed (validation already
-// ran inside planAssignment). Existing assignments are never re-asked, and a
-// rejected answer throws here — before anything is written.
+// ran inside planAssignment); only the plan's todo words are asked, and a
+// rejected answer throws here — before anything is written. The drift path
+// feeds a plan whose todo is the whole signal union with emptied word lists,
+// so every word is re-asked from scratch (#61 Task 2).
 export async function assignColors(plan, colorEntries, llm) {
   const classes = new Set(colorEntries.map((entry) => entry.class))
   const answers = new Map()
@@ -162,19 +164,17 @@ export function formatColorYaml(entries) {
   )
 }
 
+// The rubric mirror color.yaml contributes to the backup and to CHECK 1:
+// node-for-node, same order, minus `words`.
+const toRubric = (entries) =>
+  entries.map(({ class: className, color, note }) => ({ class: className, color, note }))
+
 // color.backup.json bytes: 2-space JSON + trailing newline, assignments keyed
-// in the same first-seen word order as `words`. The rubric mirrors color.yaml
-// node-for-node minus `words`, so a class/color/note edit marks the backup
-// stale just like a word-list edit — and rubric-only edits still refresh it
-// with zero API calls (no new words ⇒ no LLM).
+// in the same first-seen word order as `words`.
 export const toBackup = (words, assignments, entries) =>
   JSON.stringify(
     {
-      rubric: entries.map(({ class: className, color, note }) => ({
-        class: className,
-        color,
-        note,
-      })),
+      rubric: toRubric(entries),
       words,
       assignments: Object.fromEntries(words.map((word) => [word, assignments[word]])),
     },
@@ -209,16 +209,36 @@ async function makeLlm() {
   }
 }
 
+// Drift detection (#61 Task 2 / #58 Part 3): the backup is read as data.
+// CHECK 1 — color.yaml's rubric deep-equals backup.rubric (order included).
+// CHECK 2 — color.yaml's words equal the deduplicated signal union, which is
+// exactly a plan with nothing todo and nothing stale. A missing or unparseable
+// backup is drift too; any drift triggers full regeneration.
+function detectDrift(backupPath, plan, colorEntries) {
+  if (!existsSync(backupPath)) return { drift: true }
+  let backup
+  try {
+    backup = JSON.parse(readFileSync(backupPath, 'utf8'))
+  } catch (error) {
+    console.log(`colors: color.backup.json unparseable (${error.message}); regenerating`)
+    return { drift: true }
+  }
+  const wordsMatch = plan.todo.length === 0 && plan.stale.length === 0
+  return { drift: !wordsMatch || !isDeepStrictEqual(backup?.rubric, toRubric(colorEntries)) }
+}
+
 export async function runAssignColors({ sourceDir = SOURCE_DIR, llm } = {}) {
   const signalTypes = load(readFileSync(join(sourceDir, 'signal-type.yaml'), 'utf8'))
   const colorEntries = load(readFileSync(join(sourceDir, 'color.yaml'), 'utf8'))
   const plan = planAssignment(signalTypes, colorEntries)
-  // Only construct the real caller when there is something to ask: the
-  // no-new-words path must work (and stay offline) without any API key.
-  const caller = llm ?? (plan.todo.length > 0 ? await makeLlm() : undefined)
+  const { drift } = detectDrift(join(sourceDir, 'color.backup.json'), plan, colorEntries)
+  // Only construct the real caller on drift: the both-checks-match path must
+  // work (and stay offline) without any API key. Drift discards every existing
+  // word list and re-asks the whole signal union from scratch.
+  const caller = llm ?? (drift ? await makeLlm() : undefined)
   const { entries, words, assignments, todoCount, staleCount } = await assignColors(
-    plan,
-    colorEntries,
+    drift ? { ...plan, assigned: {}, todo: plan.words, stale: [] } : plan,
+    drift ? colorEntries.map((entry) => ({ ...entry, words: [] })) : colorEntries,
     caller
   )
   const backupPath = join(sourceDir, 'color.backup.json')
@@ -226,7 +246,11 @@ export async function runAssignColors({ sourceDir = SOURCE_DIR, llm } = {}) {
   const backup = toBackup(words, assignments, entries)
   writeFileSync(join(sourceDir, 'color.yaml'), formatColorYaml(entries))
   if (backup !== previous) writeFileSync(backupPath, backup)
-  console.log(`colors: assigned ${todoCount} new word(s), pruned ${staleCount} stale word(s)`)
+  console.log(
+    drift
+      ? `colors: regenerated ${words.length} word(s) under current rubric`
+      : `colors: assigned ${todoCount} new word(s), pruned ${staleCount} stale word(s)`
+  )
   console.log(
     previous === null
       ? 'colors: backup written'
