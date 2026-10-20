@@ -77,6 +77,12 @@ afterEach(() => {
 
 const clone = (x) => structuredClone(x)
 
+// The batched prompt buildRubric emits for a todo list (issue #68): the
+// color.yaml class/note rubric plus the words as a JSON array, answered by one
+// JSON object (word→class).
+const rubricFor = (words) =>
+  `把交易信号词归入恰好一个类别。\n\n类别（class: 判据）：\n- long: 看多，或明确限制做空\n- short: 看空，或明确限制做多\n- neutral: 无方向含义（不适用/仅提醒），也是兜底\n- not-ready: 数据或条件未就绪，暂不给方向\n\n信号词：${JSON.stringify(words)}\n\n只输出一个 JSON 对象（信号词→类别名），形如 {"信号词": "类别名"}：键与信号词完全一致，值只能取类别名（long/short/neutral/not-ready），不要任何其他文字。`
+
 // ── planAssignment ──
 
 test('shipped sample data: all 8 words assigned in first-seen order, no todo, no stale', () => {
@@ -152,17 +158,12 @@ test('rubric is built from color.yaml class/note lines; new word appended to its
   const { entries, words, assignments, todoCount, staleCount } = await assignColors(
     planAssignment(types, colorEntries),
     colorEntries,
-    async (rubric, word) => {
-      asked.push([rubric, word])
-      return 'neutral'
+    async (rubric) => {
+      asked.push(rubric)
+      return '{"新词": "neutral"}'
     }
   )
-  expect(asked).toEqual([
-    [
-      '把交易信号词归入恰好一个类别。\n\n类别（class: 判据）：\n- long: 看多，或明确限制做空\n- short: 看空，或明确限制做多\n- neutral: 无方向含义（不适用/仅提醒），也是兜底\n- not-ready: 数据或条件未就绪，暂不给方向\n\n信号词：新词\n\n只回答类别名本身（long/short/neutral/not-ready），不要任何其他文字。',
-      '新词',
-    ],
-  ])
+  expect(asked).toEqual([rubricFor(['新词'])])
   // NA/临界点提醒 are stale in this mini fixture, so only the new word
   // remains on neutral.
   expect(entries.find((e) => e.class === 'neutral').words).toEqual(['新词'])
@@ -172,11 +173,54 @@ test('rubric is built from color.yaml class/note lines; new word appended to its
   expect(staleCount).toBe(7)
 })
 
+test('all todo words classified in one llm call; prompt and raw answer logged', async () => {
+  const types = [{ type: 2, signals: ['多', '新词A', '新词B', '空'] }]
+  const calls = []
+  const { assignments, todoCount } = await assignColors(
+    planAssignment(types, colorEntries),
+    colorEntries,
+    // Multi-line JSON stays valid after trim() — the answer is parsed, not
+    // assumed to be single-line.
+    async (rubric) => {
+      calls.push(rubric)
+      return '{"新词A": "long",\n"新词B": "not-ready"}'
+    }
+  )
+  expect(calls).toEqual([rubricFor(['新词A', '新词B'])])
+  expect(assignments).toEqual({ 多: 'long', 空: 'short', 新词A: 'long', 新词B: 'not-ready' })
+  expect(todoCount).toBe(2)
+  expect(logs).toEqual([
+    `colors: llm prompt\n${rubricFor(['新词A', '新词B'])}`,
+    'colors: llm answer\n{"新词A": "long",\n"新词B": "not-ready"}',
+  ])
+})
+
 test('hallucinated answer throws with word and answer, nothing returned', async () => {
   const types = [{ type: 2, signals: ['多', '新词'] }]
   await expect(
-    assignColors(planAssignment(types, colorEntries), colorEntries, async () => 'bullish')
+    assignColors(planAssignment(types, colorEntries), colorEntries, async () => '{"新词": "bullish"}')
   ).rejects.toThrow('LLM answered "bullish" for word "新词" — not a class in color.yaml')
+})
+
+test('non-JSON answer throws naming the raw answer', async () => {
+  const types = [{ type: 2, signals: ['多', '新词'] }]
+  await expect(
+    assignColors(planAssignment(types, colorEntries), colorEntries, async () => 'long')
+  ).rejects.toThrow('LLM did not answer with a JSON object (word→class): long')
+})
+
+test('answer naming an unasked word throws, naming that word', async () => {
+  const types = [{ type: 2, signals: ['多', '新词'] }]
+  await expect(
+    assignColors(planAssignment(types, colorEntries), colorEntries, async () => '{"别的词": "long"}')
+  ).rejects.toThrow('LLM answered "long" for word "别的词" — not a word it was asked')
+})
+
+test('answer missing a todo word throws naming the word', async () => {
+  const types = [{ type: 2, signals: ['多', '新词'] }]
+  await expect(
+    assignColors(planAssignment(types, colorEntries), colorEntries, async () => '{}')
+  ).rejects.toThrow('LLM gave no class for word "新词"')
 })
 
 // ── formatColorYaml / toBackup (canonical byte formats) ──
@@ -240,17 +284,18 @@ const WITH_NEW_WORD = `- type: 2
 
 test('new words only: existing assignment carries over, new word appended, backup written', async () => {
   const dir = fixtureDir({ signalTypeYaml: WITH_NEW_WORD })
-  const asked = []
-  // Would misclassify anything it is asked — proving settled words are never
-  // re-asked and only the new word's answer is taken.
+  const calls = []
+  // The answer names only the new word — settled words never re-asked: the
+  // one prompt carries todo words only (a re-ask would fail the unknown-word
+  // check), and only the new word's answer is taken.
   await runAssignColors({
     sourceDir: dir,
-    llm: async (rubric, word) => {
-      asked.push(word)
-      return word === '强势突破' ? 'long' : 'short'
+    llm: async (rubric) => {
+      calls.push(rubric)
+      return '{"强势突破": "long"}'
     },
   })
-  expect(asked).toEqual(['强势突破'])
+  expect(calls).toEqual([rubricFor(['强势突破'])])
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(
     CANONICAL.replace('  words: [多, 不能空]', '  words: [多, 不能空, 强势突破]')
   )
@@ -268,6 +313,8 @@ test('new words only: existing assignment carries over, new word appended, backu
     临界点提醒: 'neutral',
   })
   expect(logs).toEqual([
+    `colors: llm prompt\n${rubricFor(['强势突破'])}`,
+    'colors: llm answer\n{"强势突破": "long"}',
     'colors: assigned 1 new word(s), pruned 0 stale word(s)',
     'colors: backup written',
   ])
@@ -279,11 +326,15 @@ test('rejected LLM answer: color.yaml and color.backup.json both untouched', asy
   const yamlBefore = readFileSync(join(dir, 'color.yaml'), 'utf8')
   const backupBefore = readFileSync(join(dir, 'color.backup.json'), 'utf8')
   await expect(
-    runAssignColors({ sourceDir: dir, llm: async () => '看多' })
+    runAssignColors({ sourceDir: dir, llm: async () => '{"强势突破": "看多"}' })
   ).rejects.toThrow('LLM answered "看多" for word "强势突破" — not a class in color.yaml')
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(yamlBefore)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(backupBefore)
-  expect(logs).toEqual([])
+  // The prompt and raw answer are logged (auditable) before the throw.
+  expect(logs).toEqual([
+    `colors: llm prompt\n${rubricFor(['强势突破'])}`,
+    'colors: llm answer\n{"强势突破": "看多"}',
+  ])
 })
 
 // Issue #51's destructive prune: a `signals:` → `signal:` typo used to mean
