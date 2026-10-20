@@ -228,7 +228,7 @@ async function makeLlm() {
       temperature: 0,
       // One batched answer (a JSON object for every todo word) needs far more
       // room than the old single-class reply.
-      max_tokens: 1024,
+      max_tokens: 99024,
       messages: [{ role: 'user', content: rubric }],
     })
     return completion.choices[0].message.content
