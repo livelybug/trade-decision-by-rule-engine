@@ -99,7 +99,7 @@ test('planAssignment splits todo (current − assigned) from stale (assigned −
   expect(plan.stale).toEqual(['不能空', '空', '不能多', '临界点提醒', '等待', '未就绪'])
 })
 
-test('color.yaml validation fails closed: unknown key, duplicate class, word under two classes', () => {
+test('color.yaml validation fails closed: unknown key, duplicate class, duplicate word in one class, word under two classes', () => {
   const extraKey = clone(colorEntries)
   extraKey[0].hue = 'red'
   expect(() => planAssignment(signalTypes, extraKey)).toThrow('unknown key hue for color class long')
@@ -107,6 +107,12 @@ test('color.yaml validation fails closed: unknown key, duplicate class, word und
   const dupClass = clone(colorEntries)
   dupClass.push({ class: 'long', color: 'red', note: 'x', words: [] })
   expect(() => planAssignment(signalTypes, dupClass)).toThrow('duplicate color class long')
+
+  const dupWordSameClass = clone(colorEntries)
+  dupWordSameClass[0].words.push('多')
+  expect(() => planAssignment(signalTypes, dupWordSameClass)).toThrow(
+    'duplicate word 多 in color class long'
+  )
 
   const dupWord = clone(colorEntries)
   dupWord[1].words.push('多')
@@ -342,6 +348,26 @@ test('malformed signal-type.yaml: named error before any write, color.yaml and c
   expect(logs).toEqual([])
 })
 
+// A word repeated inside one class's own list is a validation error (#72),
+// not a drift condition: it throws before any LLM call or write, so the
+// duplicate can never silently survive CHECK 2's set-equality forever.
+test('same-class duplicate word: named error before any LLM call or write, both files untouched', async () => {
+  const dir = fixtureDir({
+    colorYaml: CANONICAL.replace('  words: [多, 不能空]', '  words: [多, 不能空, 多]'),
+  })
+  writeFileSync(join(dir, 'color.backup.json'), toBackup(WORDS, ASSIGNMENTS, colorEntries))
+  const yamlBefore = readFileSync(join(dir, 'color.yaml'), 'utf8')
+  const backupBefore = readFileSync(join(dir, 'color.backup.json'), 'utf8')
+  const calls = []
+  await expect(
+    runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
+  ).rejects.toThrow('duplicate word 多 in color class long')
+  expect(calls).toHaveLength(0)
+  expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(yamlBefore)
+  expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(backupBefore)
+  expect(logs).toEqual([])
+})
+
 // CHECK 2 word drift via a stale color.yaml word: the prune path collapsed
 // into regeneration — lists are rebuilt from the union, so 旧词 just vanishes.
 test('stale word: full regenerate rebuilds lists from the union, stale word vanishes', async () => {
@@ -397,6 +423,25 @@ test.each([
   expect(logs).toEqual([
     'colors: regenerated 8 word(s) under current rubric',
     'colors: backup refreshed',
+  ])
+})
+
+// #58 Part 3's designed edge, pinned as a non-regression for #72: CHECK 2 is
+// set-equality, so an intra-class reorder is neither drift nor a validation
+// error — the hand-ordered list survives a clean run byte-for-byte.
+test('intra-class reorder stays allowed: no drift, no rewrite, hand order survives', async () => {
+  const reordered = CANONICAL.replace('  words: [多, 不能空]', '  words: [不能空, 多]')
+  const dir = fixtureDir({ colorYaml: reordered })
+  const current = toBackup(WORDS, ASSIGNMENTS, colorEntries)
+  writeFileSync(join(dir, 'color.backup.json'), current)
+  const calls = []
+  await runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
+  expect(calls).toHaveLength(0)
+  expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(reordered)
+  expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(current)
+  expect(logs).toEqual([
+    'colors: assigned 0 new word(s), pruned 0 stale word(s)',
+    'colors: backup current',
   ])
 })
 

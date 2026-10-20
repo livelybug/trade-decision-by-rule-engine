@@ -36,7 +36,13 @@ function checkColorEntries(entries) {
     classes.add(entry.class)
     for (const word of entry.words ?? []) {
       const other = wordClass.get(word)
-      if (other !== undefined && other !== entry.class) {
+      // A duplicate class was rejected above, so a word already mapped to this
+      // class can only repeat inside this entry's own list (#72) — a
+      // validation error, not a drift condition (CHECK 2 is set-equality).
+      if (other === entry.class) {
+        throw new Error(`duplicate word ${word} in color class ${entry.class}`)
+      }
+      if (other !== undefined) {
         throw new Error(`word ${word} appears under classes ${other} and ${entry.class}`)
       }
       wordClass.set(word, entry.class)
