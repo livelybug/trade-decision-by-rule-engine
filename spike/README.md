@@ -33,6 +33,39 @@ node spike/scripts/gen-ui-schemas.mjs    # 仓库根目录等效写法：第二�
 - **rules.json**（json-rules-engine 可直接执行，与 spike/src/engine 样例同构的 `/indicators/top`）：来自 indicator.yaml 的 `rule: N` 绑定 + rules.yaml + signal-type.yaml
 - **signal-type.json**（每个信号词的展示类别 long/short/neutral/not-ready，顺序保持）：来自 signal-type.yaml + color.yaml
 
+### 手动体验 gen:colors 的三种模式（config-gen-color 配置集）
+
+`spike/scripts/config-gen-color/` 内置三套现成配置集，每套即一个 `[sourceDir]`（`signal-type.yaml` + `color.yaml`，集 1/2 另含 `color.backup.json`，集 3 无备份），均以**运行前**状态提交：
+
+```bash
+cd spike && npm run gen:colors -- scripts/config-gen-color/1-current-backup   # 集 1：备份当前
+cd spike && npm run gen:colors -- scripts/config-gen-color/2-drifted-backup  # 集 2：备份漂移
+cd spike && npm run gen:colors -- scripts/config-gen-color/3-no-backup       # 集 3：无备份
+```
+
+- **集 1 — 备份当前**：color.yaml 词表恰好覆盖 signal-type.yaml 的词并集，备份与 rubric/词表一致 → **零 API 调用，无需 API key**（可离线）。预期输出：
+  ```
+  colors: assigned 0 new word(s), pruned 0 stale word(s)
+  colors: backup current
+  ```
+- **集 2 — 备份漂移**：signal-type.yaml 新增了尚无类别覆盖的词（临界点提醒）→ 检测到漂移 → 全量重问全部 5 个词。**需设置 LLM_API_KEY**（或 DEEPSEEK_API_KEY）。预期输出：
+  ```
+  colors: regenerated 5 word(s) under current rubric
+  colors: backup refreshed
+  ```
+- **集 3 — 无备份**：全新开始 → 同一全量分配路径。**需设置 LLM_API_KEY**。预期输出：
+  ```
+  colors: regenerated 5 word(s) under current rubric
+  colors: backup written
+  ```
+
+运行会原地改写该集的 `color.yaml` / `color.backup.json`（集 1 内容字节不变）。重复演示前先还原（仓库根目录执行；集 3 生成的备份是未跟踪文件，需手动删除）：
+
+```bash
+git checkout -- spike/scripts/config-gen-color/
+rm -f spike/scripts/config-gen-color/3-no-backup/color.backup.json
+```
+
 ## 测试
 
 ```bash
