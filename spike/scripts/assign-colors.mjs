@@ -197,7 +197,7 @@ async function makeLlm() {
     apiKey,
     baseURL: process.env.LLM_BASE_URL ?? 'https://api.deepseek.com',
   })
-  const model = process.env.LLM_MODEL ?? 'deepseek-chat'
+  const model = process.env.LLM_MODEL ?? 'deepseek-flash'
   return async (rubric) => {
     const completion = await client.chat.completions.create({
       model,
