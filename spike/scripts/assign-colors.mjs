@@ -100,29 +100,53 @@ export function planAssignment(signalTypes, colorEntries) {
 }
 
 // The rubric is built from color.yaml's class/note lines, so adding a class or
-// rewording a note there is all it takes to retune the LLM step.
-const buildRubric = (entries, word) =>
+// rewording a note there is all it takes to retune the LLM step. One prompt
+// carries every unclassified word as a JSON array (issue #68); the model
+// answers one JSON object mapping each word to its class.
+const buildRubric = (entries, words) =>
   `把交易信号词归入恰好一个类别。\n\n类别（class: 判据）：\n${entries
     .map((entry) => `- ${entry.class}: ${entry.note}`)
-    .join('\n')}\n\n信号词：${word}\n\n只回答类别名本身（${entries
+    .join('\n')}\n\n信号词：${JSON.stringify(words)}\n\n只输出一个 JSON 对象（信号词→类别名），形如 {"信号词": "类别名"}：键与信号词完全一致，值只能取类别名（${entries
     .map((entry) => entry.class)
     .join('/')}），不要任何其他文字。`
 
-// Classifies the plan's todo words via llm(rubric, word) and returns the
-// rewritten color.yaml entries plus the words/assignments that toBackup
+// Classifies the plan's todo words in a single llm(rubric) call and returns
+// the rewritten color.yaml entries plus the words/assignments that toBackup
 // consumes downstream, along with the todoCount/staleCount counts for the
 // caller's log line. Takes the plan its caller computed (validation already
-// ran inside planAssignment). Existing assignments are never re-asked, and a
+// ran inside planAssignment). The prompt and raw answer are logged so a bad
+// classification is auditable. Existing assignments are never re-asked, and a
 // rejected answer throws here — before anything is written.
 export async function assignColors(plan, colorEntries, llm) {
   const classes = new Set(colorEntries.map((entry) => entry.class))
   const answers = new Map()
-  for (const word of plan.todo) {
-    const answer = String(await llm(buildRubric(colorEntries, word), word)).trim()
-    if (!classes.has(answer)) {
-      throw new Error(`LLM answered "${answer}" for word "${word}" — not a class in color.yaml`)
+  if (plan.todo.length > 0) {
+    const rubric = buildRubric(colorEntries, plan.todo)
+    console.log(`colors: llm prompt\n${rubric}`)
+    const raw = String(await llm(rubric)).trim()
+    console.log(`colors: llm answer\n${raw}`)
+    let mapping
+    try {
+      mapping = JSON.parse(raw)
+    } catch {
+      mapping = null
     }
-    answers.set(word, answer)
+    if (mapping === null || typeof mapping !== 'object' || Array.isArray(mapping)) {
+      throw new Error(`LLM did not answer with a JSON object (word→class): ${raw}`)
+    }
+    for (const [word, answer] of Object.entries(mapping)) {
+      if (!plan.todo.includes(word)) {
+        throw new Error(`LLM answered "${answer}" for word "${word}" — not a word it was asked`)
+      }
+      if (!classes.has(answer)) {
+        throw new Error(`LLM answered "${answer}" for word "${word}" — not a class in color.yaml`)
+      }
+      answers.set(word, answer)
+    }
+    const missing = plan.todo.filter((word) => !answers.has(word))
+    if (missing.length > 0) {
+      throw new Error(`LLM gave no class for word "${missing[0]}"`)
+    }
   }
   const current = new Set(plan.words)
   const entries = colorEntries.map((entry) => ({
@@ -202,7 +226,9 @@ async function makeLlm() {
     const completion = await client.chat.completions.create({
       model,
       temperature: 0,
-      max_tokens: 32,
+      // One batched answer (a JSON object for every todo word) needs far more
+      // room than the old single-class reply.
+      max_tokens: 1024,
       messages: [{ role: 'user', content: rubric }],
     })
     return completion.choices[0].message.content
