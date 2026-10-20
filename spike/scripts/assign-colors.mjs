@@ -208,7 +208,9 @@ async function makeLlm() {
     const completion = await client.chat.completions.create({
       model,
       temperature: 0,
-      max_tokens: 32,
+      // Reasoning models (deepseek-flash) spend tokens on reasoning_content
+      // before the answer — a tight cap starves content to "" (finish length).
+      max_tokens: 512,
       messages: [{ role: 'user', content: rubric }],
     })
     return completion.choices[0].message.content
