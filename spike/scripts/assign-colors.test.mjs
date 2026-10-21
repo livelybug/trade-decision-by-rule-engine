@@ -273,17 +273,19 @@ test('toBackup: 2-space JSON + trailing newline, rubric mirrored minus words, as
 // stays offline (see the current-backup test below).
 test('deleted backup: full regenerate — every word re-asked, backup written', async () => {
   const dir = fixtureDir()
-  const asked = []
+  const calls = []
   await runAssignColors({
     sourceDir: dir,
-    llm: async (rubric, word) => (asked.push(word), ASSIGNMENTS[word]),
+    llm: async (rubric) => (calls.push(rubric), JSON.stringify(ASSIGNMENTS)),
   })
-  expect(asked).toEqual(WORDS)
+  expect(calls).toEqual([rubricFor(WORDS)])
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
     toBackup(WORDS, ASSIGNMENTS, colorEntries)
   )
   expect(logs).toEqual([
+    `colors: llm prompt\n${rubricFor(WORDS)}`,
+    `colors: llm answer\n${JSON.stringify(ASSIGNMENTS)}`,
     'colors: regenerated 8 word(s) under current rubric',
     'colors: backup written',
   ])
@@ -300,46 +302,35 @@ const WITH_NEW_WORD = `- type: 2
 - type: 3
   signals: [临界点提醒, NA]
 `
+// First-seen union order of WITH_NEW_WORD (type 3, holding 临界点提醒, is last).
+const WITH_NEW_WORD_UNION = ['多', '强势突破', '空', 'NA', '等待', '不能空', '不能多', '未就绪', '临界点提醒']
 
 test('one new signal word: full re-ask of every word, lists rebuilt as exactly the deduplicated union', async () => {
   const dir = fixtureDir({ signalTypeYaml: WITH_NEW_WORD })
   writeFileSync(join(dir, 'color.backup.json'), toBackup(WORDS, ASSIGNMENTS, colorEntries))
-  const asked = []
-  // First-seen union order of WITH_NEW_WORD (type 3, holding 临界点提醒, is last).
-  const words = ['多', '强势突破', '空', 'NA', '等待', '不能空', '不能多', '未就绪', '临界点提醒']
   const assignments = { ...ASSIGNMENTS, 强势突破: 'long' }
+  // #68 batches the whole todo list — here every word, the new one is drift —
+  // into ONE call answered by one JSON object.
+  const raw = JSON.stringify(assignments)
+  const calls = []
   await runAssignColors({
     sourceDir: dir,
-    llm: async (rubric, word) => (asked.push(word), assignments[word]),
+    llm: async (rubric) => (calls.push(rubric), raw),
   })
-  expect(asked).toEqual(words)
+  expect(calls).toEqual([rubricFor(WITH_NEW_WORD_UNION)])
   // Lists are rebuilt from scratch in first-seen union order — 强势突破 slots
   // after 多, not appended at the end.
-  const calls = []
-  // The answer names only the new word — settled words never re-asked: the
-  // one prompt carries todo words only (a re-ask would fail the unknown-word
-  // check), and only the new word's answer is taken.
-  await runAssignColors({
-    sourceDir: dir,
-    llm: async (rubric) => {
-      calls.push(rubric)
-      return '{"强势突破": "long"}'
-    },
-  })
-  expect(calls).toEqual([rubricFor(['强势突破'])])
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(
     CANONICAL.replace('  words: [多, 不能空]', '  words: [多, 强势突破, 不能空]')
   )
   const backup = JSON.parse(readFileSync(join(dir, 'color.backup.json'), 'utf8'))
-  expect(backup.words).toEqual(words)
+  expect(backup.words).toEqual(WITH_NEW_WORD_UNION)
   expect(backup.assignments).toEqual(assignments)
   expect(logs).toEqual([
+    `colors: llm prompt\n${rubricFor(WITH_NEW_WORD_UNION)}`,
+    `colors: llm answer\n${raw}`,
     'colors: regenerated 9 word(s) under current rubric',
     'colors: backup refreshed',
-    `colors: llm prompt\n${rubricFor(['强势突破'])}`,
-    'colors: llm answer\n{"强势突破": "long"}',
-    'colors: assigned 1 new word(s), pruned 0 stale word(s)',
-    'colors: backup written',
   ])
 })
 
@@ -349,15 +340,16 @@ test('rejected LLM answer: color.yaml and color.backup.json both untouched', asy
   const yamlBefore = readFileSync(join(dir, 'color.yaml'), 'utf8')
   const backupBefore = readFileSync(join(dir, 'color.backup.json'), 'utf8')
   await expect(
-    runAssignColors({ sourceDir: dir, llm: async () => '看多' })
-  ).rejects.toThrow('LLM answered "看多" for word "多" — not a class in color.yaml')
     runAssignColors({ sourceDir: dir, llm: async () => '{"强势突破": "看多"}' })
   ).rejects.toThrow('LLM answered "看多" for word "强势突破" — not a class in color.yaml')
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(yamlBefore)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(backupBefore)
-  // The prompt and raw answer are logged (auditable) before the throw.
+  // The prompt and raw answer are logged (auditable) before the throw. The
+  // hand-written backup carries no rubric mirror (CHECK 1) and the new word
+  // fails CHECK 2 — both drift — so the rejected answer rides a
+  // full-regenerate prompt over the whole union.
   expect(logs).toEqual([
-    `colors: llm prompt\n${rubricFor(['强势突破'])}`,
+    `colors: llm prompt\n${rubricFor(WITH_NEW_WORD_UNION)}`,
     'colors: llm answer\n{"强势突破": "看多"}',
   ])
 })
@@ -381,17 +373,19 @@ test('missing API key on a regenerate path: named fail-closed error, both files 
 test('unparseable backup: named warning, full regenerate overwrites the bad backup', async () => {
   const dir = fixtureDir()
   writeFileSync(join(dir, 'color.backup.json'), '{not json')
-  const asked = []
+  const calls = []
   await runAssignColors({
     sourceDir: dir,
-    llm: async (rubric, word) => (asked.push(word), ASSIGNMENTS[word]),
+    llm: async (rubric) => (calls.push(rubric), JSON.stringify(ASSIGNMENTS)),
   })
-  expect(asked).toEqual(WORDS)
+  expect(calls).toEqual([rubricFor(WORDS)])
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
     toBackup(WORDS, ASSIGNMENTS, colorEntries)
   )
   expect(logs[0]).toMatch(/^colors: color\.backup\.json unparseable \(/)
   expect(logs.slice(1)).toEqual([
+    `colors: llm prompt\n${rubricFor(WORDS)}`,
+    `colors: llm answer\n${JSON.stringify(ASSIGNMENTS)}`,
     'colors: regenerated 8 word(s) under current rubric',
     'colors: backup refreshed',
   ])
@@ -472,17 +466,19 @@ test('stale word: full regenerate rebuilds lists from the union, stale word vani
     colorYaml: CANONICAL.replace('  words: [多, 不能空]', '  words: [多, 不能空, 旧词]'),
   })
   writeFileSync(join(dir, 'color.backup.json'), toBackup(['多'], { 多: 'long' }, colorEntries))
-  const asked = []
+  const calls = []
   await runAssignColors({
     sourceDir: dir,
-    llm: async (rubric, word) => (asked.push(word), ASSIGNMENTS[word]),
+    llm: async (rubric) => (calls.push(rubric), JSON.stringify(ASSIGNMENTS)),
   })
-  expect(asked).toEqual(WORDS)
+  expect(calls).toEqual([rubricFor(WORDS)])
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
     toBackup(WORDS, ASSIGNMENTS, colorEntries)
   )
   expect(logs).toEqual([
+    `colors: llm prompt\n${rubricFor(WORDS)}`,
+    `colors: llm answer\n${JSON.stringify(ASSIGNMENTS)}`,
     'colors: regenerated 8 word(s) under current rubric',
     'colors: backup refreshed',
   ])
@@ -504,20 +500,29 @@ test.each([
   const edited = clone(colorEntries)
   edited[index][field] = value
   writeFileSync(join(dir, 'color.yaml'), formatColorYaml(edited))
-  const asked = []
   const answers = { ...ASSIGNMENTS }
   if (field === 'class') {
     for (const word of Object.keys(answers)) if (answers[word] === 'neutral') answers[word] = '中性'
   }
+  // The one prompt carries the edited rubric (rubricFor pins only the
+  // canonical bytes), so the asked words are pulled back out of it; class and
+  // note edits show up in its text, a color edit does not (color is not in
+  // the prompt rubric).
+  const raw = JSON.stringify(answers)
+  const calls = []
   await runAssignColors({
     sourceDir: dir,
-    llm: async (rubric, word) => (asked.push(word), answers[word]),
+    llm: async (rubric) => (calls.push(rubric), raw),
   })
-  expect(asked).toEqual(WORDS)
+  expect(calls).toHaveLength(1)
+  expect(JSON.parse(calls[0].match(/信号词：(\[[^\]]*\])/)[1])).toEqual(WORDS)
+  if (field !== 'color') expect(calls[0]).toContain(value)
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(formatColorYaml(edited))
   const backup = JSON.parse(readFileSync(join(dir, 'color.backup.json'), 'utf8'))
   expect(backup.rubric[index][field]).toBe(value)
   expect(logs).toEqual([
+    `colors: llm prompt\n${calls[0]}`,
+    `colors: llm answer\n${raw}`,
     'colors: regenerated 8 word(s) under current rubric',
     'colors: backup refreshed',
   ])
