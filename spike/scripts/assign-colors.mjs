@@ -11,7 +11,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { isDeepStrictEqual } from 'node:util'
+import { isDeepStrictEqual, parseEnv } from 'node:util'
 import { load } from 'js-yaml'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
@@ -192,6 +192,16 @@ export const toBackup = (words, assignments, entries) =>
 // LLM_BASE_URL / LLM_API_KEY / LLM_MODEL. The SDK is imported lazily inside
 // the construction so the nothing-to-do path never loads it.
 async function makeLlm() {
+  // spike/.env is the fallback source for the env knobs below — nothing else
+  // loads that file, so without this the CLI only works after the shell
+  // sources it. Values already in the real environment win over the file.
+  const dotEnv = join(scriptDir, '..', '.env')
+  if (existsSync(dotEnv)) {
+    const file = parseEnv(readFileSync(dotEnv, 'utf8'))
+    for (const key in file) {
+      if (process.env[key] === undefined) process.env[key] = file[key]
+    }
+  }
   const apiKey = process.env.LLM_API_KEY ?? process.env.DEEPSEEK_API_KEY
   if (!apiKey) {
     throw new Error(
