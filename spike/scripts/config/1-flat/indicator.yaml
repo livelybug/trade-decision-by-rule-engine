@@ -1,0 +1,12 @@
+# 平铺结构（无聚合）：3 个方向指标（t2）+ 1 个过滤指标（t5），顶层综合直选。
+# 无 children 聚合 → rules.json 的 indicators 为空数组，仅剩 top。
+# 词表/备份承自 config-gen-color/1-current-backup 的 gen:colors 运行产出。
+- name: EMA89 + DKX
+  type: 2
+- name: HHHL / LHLL
+  type: 2
+- name: Dows 123
+  type: 2
+- name: MAs flatten no trade
+  type: 5
+- rule: 1
