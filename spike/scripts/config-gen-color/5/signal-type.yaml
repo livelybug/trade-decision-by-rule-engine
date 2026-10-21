@@ -1,0 +1,6 @@
+- type: 2
+  signals: [多, 多, 空, NA]
+  description: 明确方向性信号
+- type: 5
+  signals: [NA, 等待]
+  description: 仅用于过滤或条件判断

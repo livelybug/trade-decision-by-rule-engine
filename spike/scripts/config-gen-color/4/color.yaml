@@ -1,0 +1,16 @@
+- class: long
+  color: red
+  note: 看多，或明确限制做空
+  words: [多, 多]
+- class: short
+  color: green
+  note: 看空，或明确限制做多
+  words: [空]
+- class: neutral
+  color: grey
+  note: 无方向含义（不适用/仅提醒），也是兜底
+  words: [NA]
+- class: not-ready
+  color: amber
+  note: 数据或条件未就绪，暂不给方向
+  words: [等待]

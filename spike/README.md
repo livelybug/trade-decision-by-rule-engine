@@ -33,14 +33,16 @@ node spike/scripts/gen-ui-schemas.mjs    # 仓库根目录等效写法：第二�
 - **rules.json**（json-rules-engine 可直接执行，与 spike/src/engine 样例同构的 `/indicators/top`）：来自 indicator.yaml 的 `rule: N` 绑定 + rules.yaml + signal-type.yaml
 - **signal-type.json**（每个信号词的展示类别 long/short/neutral/not-ready，顺序保持）：来自 signal-type.yaml + color.yaml
 
-### 手动体验 gen:colors 的三种模式（config-gen-color 配置集）
+### 手动体验 gen:colors 的五个场景（config-gen-color 配置集）
 
-`spike/scripts/config-gen-color/` 内置三套现成配置集，每套即一个 `[sourceDir]`（`signal-type.yaml` + `color.yaml`，集 1/2 另含 `color.backup.json`，集 3 无备份），均以**运行前**状态提交：
+`spike/scripts/config-gen-color/` 内置五套现成配置集，每套即一个 `[sourceDir]`（`signal-type.yaml` + `color.yaml`，集 1/2/4/5 另含 `color.backup.json`，集 3 无备份），均以**运行前**状态提交：
 
 ```bash
 cd spike && npm run gen:colors -- scripts/config-gen-color/1-current-backup   # 集 1：备份当前
 cd spike && npm run gen:colors -- scripts/config-gen-color/2-drifted-backup  # 集 2：备份漂移
 cd spike && npm run gen:colors -- scripts/config-gen-color/3-no-backup       # 集 3：无备份
+cd spike && npm run gen:colors -- scripts/config-gen-color/4                 # 集 4：词表重复（校验报错）
+cd spike && npm run gen:colors -- scripts/config-gen-color/5                 # 集 5：信号词重复（校验报错）
 ```
 
 - **集 1 — 备份当前**：color.yaml 词表恰好覆盖 signal-type.yaml 的词并集，备份与 rubric/词表一致 → **零 API 调用，无需 API key**（可离线）。预期输出：
@@ -58,8 +60,18 @@ cd spike && npm run gen:colors -- scripts/config-gen-color/3-no-backup       # �
   colors: regenerated 5 word(s) under current rubric
   colors: backup written
   ```
+- **集 4 — 词表重复（fail-closed 校验，#72）**：color.yaml 里 long 的词表把 多 写了两遍（`words: [多, 多]`）→ 在任何漂移检测、LLM 调用与写入**之前**报错退出（退出码 1，含堆栈）。**无需 API key**（可离线）。预期输出：
+  ```
+  Error: duplicate word 多 in color class long
+  ```
+  本集故意带了一份与 rubric/词表一致的"当前"备份也无济于事——重复是校验错误，不是漂移条件（CHECK 2 按集合比较，看不见重复）；color.yaml 与 color.backup.json 均保持原样，**无需还原**。
+- **集 5 — 信号词重复（fail-closed 校验，集 4 的孪生）**：signal-type.yaml 里 type 2 的词表把 多 写了两遍（`signals: [多, 多, 空, NA]`）→ 同样在任何漂移检测、LLM 调用与写入**之前**报错退出（退出码 1，含堆栈）。**无需 API key**（可离线）。预期输出：
+  ```
+  Error: duplicate signal word 多 for signal type 2
+  ```
+  词并集会静默去重、备份也显示"一切正常"，正是这个盲区要求在校验层拦下；跨 type 重复（如 NA 同时挂在多个 type 下）仍是合法的，只有同一 type 自己的列表内重复才报错。文件保持原样，**无需还原**。
 
-运行会原地改写该集的 `color.yaml` / `color.backup.json`（集 1 内容字节不变）。重复演示前先还原（仓库根目录执行；集 3 生成的备份是未跟踪文件，需手动删除）：
+运行会原地改写该集的 `color.yaml` / `color.backup.json`（集 1 内容字节不变；集 4/5 在写入之前即报错，文件不动）。重复演示前先还原（仓库根目录执行；集 3 生成的备份是未跟踪文件，需手动删除；集 4/5 无需还原）：
 
 ```bash
 git checkout -- spike/scripts/config-gen-color/
