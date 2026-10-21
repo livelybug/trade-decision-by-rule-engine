@@ -1,6 +1,6 @@
 # Gates: #68 — one LLM call for all new words (behavior-preserving)
 
-OWNS: spike/scripts/assign-colors.mjs, spike/scripts/assign-colors.test.mjs
+OWNS: spike/scripts/assign-colors.mjs, spike/scripts/assign-colors.test.mjs, GATES.md
 
 Scope: `buildRubric(entries, words)` builds one batched prompt — the color.yaml
 class/note rubric plus every todo word as a JSON array — asking the model to
@@ -16,7 +16,7 @@ real-LLM gate sources the user-provided git-ignored `spike/.env` (LLM_API_KEY)
 and runs the batched call against DeepSeek on a temp copy of the sample data —
 the shipped `docs/FRD/sample-data` must stay untouched.
 
-- [x] G0: this ledger states outcomes that can fail
+- [x] G1: this ledger states outcomes that can fail
   CHECK: node /home/burt/.claude/skills/unlazy/scripts/gate-lint.mjs GATES.md
   EXPECT: LINT OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=8d5565707ca0ae7fc47dc72ad945fc47090afb362c2567b9d3a2f177e7bf793e; exit=0; EXPECT=matched; output-sha256=48630b7361dd44ee870917b12c3d19b9d7bdea738aaca16bb04d4cab83b772d2; output-bytes=8; shell=/bin/sh; cwd=/home/burt/orca/workspaces/trade-decision-by-rule-engine/issue-68; path=fc65d692474f/45 entries

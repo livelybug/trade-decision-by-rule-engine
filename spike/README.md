@@ -25,13 +25,58 @@ node spike/scripts/gen-ui-schemas.mjs    # 仓库根目录等效写法：第二�
 # 指定另外的源数据/输出目录（e2e 的 3/4 层嵌套 fixture 即用此入口）
 ```
 
-`npm run gen` 串联两步：先 `gen:colors`（assign-colors.mjs，彩色分类的 LLM 步骤 — 新词才调用 API，DeepSeek 走 openai 兼容 SDK，可用 LLM_BASE_URL/LLM_API_KEY/LLM_MODEL 换供应商），后 `gen:ui-schemas`（离线、确定性、fail-closed）。
+`npm run gen` 串联两步：先 `gen:colors`（assign-colors.mjs，彩色分类的 LLM 步骤 — 检测到漂移才调用 API：color.backup.json 与 color.yaml 的 rubric/词表任一不一致、或备份缺失/损坏时，全量重问所有信号词，DeepSeek 走 openai 兼容 SDK，可用 LLM_BASE_URL/LLM_API_KEY/LLM_MODEL 换供应商），后 `gen:ui-schemas`（离线、确定性、fail-closed）。
 
-输入 `docs/FRD/sample-data/` 的 YAML 源数据（indicator.yaml、signal-type.yaml、rules.yaml、color.yaml）与备份 color.backup.json（词→类别缓存 + class/color/note rubric 镜像，无新词时零 API 调用），在 `spike/src/generated/` 产出五份 JSON：
+输入 `docs/FRD/sample-data/` 的 YAML 源数据（indicator.yaml、signal-type.yaml、rules.yaml、color.yaml）与备份 color.backup.json（漂移检测器：class/color/note rubric 镜像 + 词表/分配快照，任一漂移或备份缺失/损坏即触发全量重问，全部一致时零 API 调用），在 `spike/src/generated/` 产出五份 JSON：
 
 - **schema.json / uiSchema.json / formData.json**（RJSF 表单的 what/how/data）：来自 indicator.yaml + signal-type.yaml
 - **rules.json**（json-rules-engine 可直接执行，与 spike/src/engine 样例同构的 `/indicators/top`）：来自 indicator.yaml 的 `rule: N` 绑定 + rules.yaml + signal-type.yaml
 - **signal-type.json**（每个信号词的展示类别 long/short/neutral/not-ready，顺序保持）：来自 signal-type.yaml + color.yaml
+
+### 手动体验 gen:colors 的五个场景（config-gen-color 配置集）
+
+`spike/scripts/config-gen-color/` 内置五套现成配置集，每套即一个 `[sourceDir]`（`signal-type.yaml` + `color.yaml`，集 1/2/4/5 另含 `color.backup.json`，集 3 无备份），均以**运行前**状态提交：
+
+```bash
+cd spike && npm run gen:colors -- scripts/config-gen-color/1-current-backup   # 集 1：备份当前
+cd spike && npm run gen:colors -- scripts/config-gen-color/2-drifted-backup  # 集 2：备份漂移
+cd spike && npm run gen:colors -- scripts/config-gen-color/3-no-backup       # 集 3：无备份
+cd spike && npm run gen:colors -- scripts/config-gen-color/4                 # 集 4：词表重复（校验报错）
+cd spike && npm run gen:colors -- scripts/config-gen-color/5                 # 集 5：信号词重复（校验报错）
+```
+
+- **集 1 — 备份当前**：color.yaml 词表恰好覆盖 signal-type.yaml 的词并集，备份与 rubric/词表一致 → **零 API 调用，无需 API key**（可离线）。预期输出：
+  ```
+  colors: assigned 0 new word(s), pruned 0 stale word(s)
+  colors: backup current
+  ```
+- **集 2 — 备份漂移**：signal-type.yaml 新增了尚无类别覆盖的词（临界点提醒）→ 检测到漂移 → 全量重问全部 5 个词。**需设置 LLM_API_KEY**（或 DEEPSEEK_API_KEY）。预期输出：
+  ```
+  colors: regenerated 5 word(s) under current rubric
+  colors: backup refreshed
+  ```
+- **集 3 — 无备份**：全新开始 → 同一全量分配路径。**需设置 LLM_API_KEY**。预期输出：
+  ```
+  colors: regenerated 5 word(s) under current rubric
+  colors: backup written
+  ```
+- **集 4 — 词表重复（fail-closed 校验，#72）**：color.yaml 里 long 的词表把 多 写了两遍（`words: [多, 多]`）→ 在任何漂移检测、LLM 调用与写入**之前**报错退出（退出码 1，含堆栈）。**无需 API key**（可离线）。预期输出：
+  ```
+  Error: duplicate word 多 in color class long
+  ```
+  本集故意带了一份与 rubric/词表一致的"当前"备份也无济于事——重复是校验错误，不是漂移条件（CHECK 2 按集合比较，看不见重复）；color.yaml 与 color.backup.json 均保持原样，**无需还原**。
+- **集 5 — 信号词重复（fail-closed 校验，集 4 的孪生）**：signal-type.yaml 里 type 2 的词表把 多 写了两遍（`signals: [多, 多, 空, NA]`）→ 同样在任何漂移检测、LLM 调用与写入**之前**报错退出（退出码 1，含堆栈）。**无需 API key**（可离线）。预期输出：
+  ```
+  Error: duplicate signal word 多 for signal type 2
+  ```
+  词并集会静默去重、备份也显示"一切正常"，正是这个盲区要求在校验层拦下；跨 type 重复（如 NA 同时挂在多个 type 下）仍是合法的，只有同一 type 自己的列表内重复才报错。文件保持原样，**无需还原**。
+
+运行会原地改写该集的 `color.yaml` / `color.backup.json`（集 1 内容字节不变；集 4/5 在写入之前即报错，文件不动）。重复演示前先还原（仓库根目录执行；集 3 生成的备份是未跟踪文件，需手动删除；集 4/5 无需还原）：
+
+```bash
+git checkout -- spike/scripts/config-gen-color/
+rm -f spike/scripts/config-gen-color/3-no-backup/color.backup.json
+```
 
 ## 测试
 
@@ -45,4 +90,5 @@ npm run lint                                          # oxlint
 ```
 
 - **端到端**（`scripts/gen-ui-schemas.e2e.test.mjs`）：以子进程跑真实生成脚本（`[sourceDir] [outDir]` 参数），消费 `scripts/e2e/3-level`、`scripts/e2e/4-level` 两组嵌套 fixture，断言五份产物与重复生成幂等；产物写入临时目录，测试结束自动清理
+- **gen:colors 演示配置集**（`scripts/config-gen-color.test.mjs`）：把五套 `config-gen-color/` 配置集各复制到临时目录、子进程实跑真实脚本（不动仓库文件），断言上文各场景的预期输出与"文件保持原样"；集 1/4/5 剥离 key 证明可离线，集 2/3 调真实 LLM 重问全部 5 词（无 key 时自动跳过）
 - **组件/逻辑测试**（`src/*.test.jsx`、`src/signal-stats.test.js`）：信号录入表单与统计逻辑

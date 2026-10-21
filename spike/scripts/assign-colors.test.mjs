@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -72,6 +72,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
   while (fixtureDirs.length) rmSync(fixtureDirs.pop(), { recursive: true, force: true })
 })
 
@@ -104,7 +105,7 @@ test('planAssignment splits todo (current − assigned) from stale (assigned −
   expect(plan.stale).toEqual(['不能空', '空', '不能多', '临界点提醒', '等待', '未就绪'])
 })
 
-test('color.yaml validation fails closed: unknown key, duplicate class, word under two classes', () => {
+test('color.yaml validation fails closed: unknown key, duplicate class, duplicate word in one class, word under two classes', () => {
   const extraKey = clone(colorEntries)
   extraKey[0].hue = 'red'
   expect(() => planAssignment(signalTypes, extraKey)).toThrow('unknown key hue for color class long')
@@ -113,6 +114,12 @@ test('color.yaml validation fails closed: unknown key, duplicate class, word und
   dupClass.push({ class: 'long', color: 'red', note: 'x', words: [] })
   expect(() => planAssignment(signalTypes, dupClass)).toThrow('duplicate color class long')
 
+  const dupWordSameClass = clone(colorEntries)
+  dupWordSameClass[0].words.push('多')
+  expect(() => planAssignment(signalTypes, dupWordSameClass)).toThrow(
+    'duplicate word 多 in color class long'
+  )
+
   const dupWord = clone(colorEntries)
   dupWord[1].words.push('多')
   expect(() => planAssignment(signalTypes, dupWord)).toThrow(
@@ -120,7 +127,7 @@ test('color.yaml validation fails closed: unknown key, duplicate class, word und
   )
 })
 
-test('signal-type validation fails closed: unknown key, missing type, missing/scalar/non-string signals', () => {
+test('signal-type validation fails closed: unknown key, missing type, missing/scalar/non-string signals, duplicate word in one type', () => {
   const typoKey = clone(signalTypes)
   typoKey[1] = { type: 2, signal: ['多', '空', 'NA', '等待'] }
   expect(() => planAssignment(typoKey, colorEntries)).toThrow('unknown key signal for signal type 2')
@@ -147,6 +154,12 @@ test('signal-type validation fails closed: unknown key, missing type, missing/sc
   nonStringSignals[1].signals = ['多', 2]
   expect(() => planAssignment(nonStringSignals, colorEntries)).toThrow(
     'signals for signal type 2 must contain only strings'
+  )
+
+  const dupSignal = clone(signalTypes)
+  dupSignal[1].signals.push('多')
+  expect(() => planAssignment(dupSignal, colorEntries)).toThrow(
+    'duplicate signal word 多 for signal type 2'
   )
 })
 
@@ -255,17 +268,25 @@ test('toBackup: 2-space JSON + trailing newline, rubric mirrored minus words, as
 
 // ── runAssignColors (temp dirs, injected fake LLM — no network) ──
 
-test('nothing to do: zero llm calls, color.yaml bytes unchanged, backup written', async () => {
+// #61 Task 2 / #58 Part 3 decision table: a missing backup is drift (unknown
+// state) → every word re-asked from scratch; a clean both-checks-match run
+// stays offline (see the current-backup test below).
+test('deleted backup: full regenerate — every word re-asked, backup written', async () => {
   const dir = fixtureDir()
   const calls = []
-  await runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
-  expect(calls).toHaveLength(0)
+  await runAssignColors({
+    sourceDir: dir,
+    llm: async (rubric) => (calls.push(rubric), JSON.stringify(ASSIGNMENTS)),
+  })
+  expect(calls).toEqual([rubricFor(WORDS)])
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
     toBackup(WORDS, ASSIGNMENTS, colorEntries)
   )
   expect(logs).toEqual([
-    'colors: assigned 0 new word(s), pruned 0 stale word(s)',
+    `colors: llm prompt\n${rubricFor(WORDS)}`,
+    `colors: llm answer\n${JSON.stringify(ASSIGNMENTS)}`,
+    'colors: regenerated 8 word(s) under current rubric',
     'colors: backup written',
   ])
 })
@@ -281,42 +302,35 @@ const WITH_NEW_WORD = `- type: 2
 - type: 3
   signals: [临界点提醒, NA]
 `
+// First-seen union order of WITH_NEW_WORD (type 3, holding 临界点提醒, is last).
+const WITH_NEW_WORD_UNION = ['多', '强势突破', '空', 'NA', '等待', '不能空', '不能多', '未就绪', '临界点提醒']
 
-test('new words only: existing assignment carries over, new word appended, backup written', async () => {
+test('one new signal word: full re-ask of every word, lists rebuilt as exactly the deduplicated union', async () => {
   const dir = fixtureDir({ signalTypeYaml: WITH_NEW_WORD })
+  writeFileSync(join(dir, 'color.backup.json'), toBackup(WORDS, ASSIGNMENTS, colorEntries))
+  const assignments = { ...ASSIGNMENTS, 强势突破: 'long' }
+  // #68 batches the whole todo list — here every word, the new one is drift —
+  // into ONE call answered by one JSON object.
+  const raw = JSON.stringify(assignments)
   const calls = []
-  // The answer names only the new word — settled words never re-asked: the
-  // one prompt carries todo words only (a re-ask would fail the unknown-word
-  // check), and only the new word's answer is taken.
   await runAssignColors({
     sourceDir: dir,
-    llm: async (rubric) => {
-      calls.push(rubric)
-      return '{"强势突破": "long"}'
-    },
+    llm: async (rubric) => (calls.push(rubric), raw),
   })
-  expect(calls).toEqual([rubricFor(['强势突破'])])
+  expect(calls).toEqual([rubricFor(WITH_NEW_WORD_UNION)])
+  // Lists are rebuilt from scratch in first-seen union order — 强势突破 slots
+  // after 多, not appended at the end.
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(
-    CANONICAL.replace('  words: [多, 不能空]', '  words: [多, 不能空, 强势突破]')
+    CANONICAL.replace('  words: [多, 不能空]', '  words: [多, 强势突破, 不能空]')
   )
   const backup = JSON.parse(readFileSync(join(dir, 'color.backup.json'), 'utf8'))
-  expect(backup.words).toEqual(['多', '强势突破', '空', 'NA', '等待', '不能空', '不能多', '未就绪', '临界点提醒'])
-  expect(backup.assignments).toEqual({
-    多: 'long',
-    强势突破: 'long',
-    空: 'short',
-    NA: 'neutral',
-    等待: 'not-ready',
-    不能空: 'long',
-    不能多: 'short',
-    未就绪: 'not-ready',
-    临界点提醒: 'neutral',
-  })
+  expect(backup.words).toEqual(WITH_NEW_WORD_UNION)
+  expect(backup.assignments).toEqual(assignments)
   expect(logs).toEqual([
-    `colors: llm prompt\n${rubricFor(['强势突破'])}`,
-    'colors: llm answer\n{"强势突破": "long"}',
-    'colors: assigned 1 new word(s), pruned 0 stale word(s)',
-    'colors: backup written',
+    `colors: llm prompt\n${rubricFor(WITH_NEW_WORD_UNION)}`,
+    `colors: llm answer\n${raw}`,
+    'colors: regenerated 9 word(s) under current rubric',
+    'colors: backup refreshed',
   ])
 })
 
@@ -330,10 +344,50 @@ test('rejected LLM answer: color.yaml and color.backup.json both untouched', asy
   ).rejects.toThrow('LLM answered "看多" for word "强势突破" — not a class in color.yaml')
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(yamlBefore)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(backupBefore)
-  // The prompt and raw answer are logged (auditable) before the throw.
+  // The prompt and raw answer are logged (auditable) before the throw. The
+  // hand-written backup carries no rubric mirror (CHECK 1) and the new word
+  // fails CHECK 2 — both drift — so the rejected answer rides a
+  // full-regenerate prompt over the whole union.
   expect(logs).toEqual([
-    `colors: llm prompt\n${rubricFor(['强势突破'])}`,
+    `colors: llm prompt\n${rubricFor(WITH_NEW_WORD_UNION)}`,
     'colors: llm answer\n{"强势突破": "看多"}',
+  ])
+})
+
+// Drift with no injected llm constructs the real caller, which fails closed
+// on a missing key — before any write (the backup-less fixture is drift).
+test('missing API key on a regenerate path: named fail-closed error, both files untouched', async () => {
+  vi.stubEnv('LLM_API_KEY', '')
+  vi.stubEnv('DEEPSEEK_API_KEY', '')
+  const dir = fixtureDir()
+  await expect(runAssignColors({ sourceDir: dir })).rejects.toThrow(
+    'no LLM API key: set DEEPSEEK_API_KEY (or LLM_API_KEY), or hand-assign the new word(s) in color.yaml'
+  )
+  expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
+  expect(existsSync(join(dir, 'color.backup.json'))).toBe(false)
+  expect(logs).toEqual([])
+})
+
+// A backup that parses as JSON but is missing its rubric fails CHECK 1 →
+// drift without any warning; only a JSON parse failure warns by name.
+test('unparseable backup: named warning, full regenerate overwrites the bad backup', async () => {
+  const dir = fixtureDir()
+  writeFileSync(join(dir, 'color.backup.json'), '{not json')
+  const calls = []
+  await runAssignColors({
+    sourceDir: dir,
+    llm: async (rubric) => (calls.push(rubric), JSON.stringify(ASSIGNMENTS)),
+  })
+  expect(calls).toEqual([rubricFor(WORDS)])
+  expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
+    toBackup(WORDS, ASSIGNMENTS, colorEntries)
+  )
+  expect(logs[0]).toMatch(/^colors: color\.backup\.json unparseable \(/)
+  expect(logs.slice(1)).toEqual([
+    `colors: llm prompt\n${rubricFor(WORDS)}`,
+    `colors: llm answer\n${JSON.stringify(ASSIGNMENTS)}`,
+    'colors: regenerated 8 word(s) under current rubric',
+    'colors: backup refreshed',
   ])
 })
 
@@ -360,55 +414,147 @@ test('malformed signal-type.yaml: named error before any write, color.yaml and c
   expect(logs).toEqual([])
 })
 
-test('stale word: pruned offline (zero llm calls) and backup refreshed', async () => {
+// A word repeated inside one class's own list is a validation error (#72),
+// not a drift condition: it throws before any LLM call or write, so the
+// duplicate can never silently survive CHECK 2's set-equality forever.
+test('same-class duplicate word: named error before any LLM call or write, both files untouched', async () => {
+  const dir = fixtureDir({
+    colorYaml: CANONICAL.replace('  words: [多, 不能空]', '  words: [多, 不能空, 多]'),
+  })
+  writeFileSync(join(dir, 'color.backup.json'), toBackup(WORDS, ASSIGNMENTS, colorEntries))
+  const yamlBefore = readFileSync(join(dir, 'color.yaml'), 'utf8')
+  const backupBefore = readFileSync(join(dir, 'color.backup.json'), 'utf8')
+  const calls = []
+  await expect(
+    runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
+  ).rejects.toThrow('duplicate word 多 in color class long')
+  expect(calls).toHaveLength(0)
+  expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(yamlBefore)
+  expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(backupBefore)
+  expect(logs).toEqual([])
+})
+
+// A word repeated inside one type's own signals list is a validation error
+// (same blind-spot shape as the same-class duplicate above): the first-seen
+// union silently dedupes it, so the backup would never show it — reject it
+// in validation, before any LLM call or write. Cross-type repeats (NA under
+// several types) stay legal; only one type's own list is checked.
+test('duplicate signal word in one type: named error before any LLM call or write, both files untouched', async () => {
+  const dir = fixtureDir({
+    signalTypeYaml: readFileSync(join(SAMPLE_DIR, 'signal-type.yaml'), 'utf8').replace(
+      '  signals: [多, 空, NA, 等待]',
+      '  signals: [多, 多, 空, NA, 等待]'
+    ),
+  })
+  writeFileSync(join(dir, 'color.backup.json'), toBackup(WORDS, ASSIGNMENTS, colorEntries))
+  const yamlBefore = readFileSync(join(dir, 'color.yaml'), 'utf8')
+  const backupBefore = readFileSync(join(dir, 'color.backup.json'), 'utf8')
+  const calls = []
+  await expect(
+    runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
+  ).rejects.toThrow('duplicate signal word 多 for signal type 2')
+  expect(calls).toHaveLength(0)
+  expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(yamlBefore)
+  expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(backupBefore)
+  expect(logs).toEqual([])
+})
+
+// CHECK 2 word drift via a stale color.yaml word: the prune path collapsed
+// into regeneration — lists are rebuilt from the union, so 旧词 just vanishes.
+test('stale word: full regenerate rebuilds lists from the union, stale word vanishes', async () => {
   const dir = fixtureDir({
     colorYaml: CANONICAL.replace('  words: [多, 不能空]', '  words: [多, 不能空, 旧词]'),
   })
   writeFileSync(join(dir, 'color.backup.json'), toBackup(['多'], { 多: 'long' }, colorEntries))
   const calls = []
-  await runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
-  expect(calls).toHaveLength(0)
+  await runAssignColors({
+    sourceDir: dir,
+    llm: async (rubric) => (calls.push(rubric), JSON.stringify(ASSIGNMENTS)),
+  })
+  expect(calls).toEqual([rubricFor(WORDS)])
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
     toBackup(WORDS, ASSIGNMENTS, colorEntries)
   )
   expect(logs).toEqual([
-    'colors: assigned 0 new word(s), pruned 1 stale word(s)',
+    `colors: llm prompt\n${rubricFor(WORDS)}`,
+    `colors: llm answer\n${JSON.stringify(ASSIGNMENTS)}`,
+    'colors: regenerated 8 word(s) under current rubric',
     'colors: backup refreshed',
   ])
 })
 
-// Rubric edits (class/color/note) touch no word lists, so before the rubric
-// mirror they left the backup "current"; now each one refreshes it — offline,
-// since no new word appears and the LLM is never asked.
+// Rubric edits (class/color/note) fail CHECK 1 → every word re-asked under the
+// new rubric; the backup's rubric mirror carries the edit afterwards.
 test.each([
   ['note', 0, '看多，或明确限制做多'],
   ['color', 0, 'crimson'],
   ['class', 2, '中性'],
-])('%s edit: backup refreshed offline, zero llm calls', async (field, index, value) => {
+])('%s edit: full re-ask of every word under the new rubric, backup refreshed', async (
+  field,
+  index,
+  value
+) => {
   const dir = fixtureDir()
   writeFileSync(join(dir, 'color.backup.json'), toBackup(WORDS, ASSIGNMENTS, colorEntries))
   const edited = clone(colorEntries)
   edited[index][field] = value
   writeFileSync(join(dir, 'color.yaml'), formatColorYaml(edited))
+  const answers = { ...ASSIGNMENTS }
+  if (field === 'class') {
+    for (const word of Object.keys(answers)) if (answers[word] === 'neutral') answers[word] = '中性'
+  }
+  // The one prompt carries the edited rubric (rubricFor pins only the
+  // canonical bytes), so the asked words are pulled back out of it; class and
+  // note edits show up in its text, a color edit does not (color is not in
+  // the prompt rubric).
+  const raw = JSON.stringify(answers)
   const calls = []
-  await runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
-  expect(calls).toHaveLength(0)
+  await runAssignColors({
+    sourceDir: dir,
+    llm: async (rubric) => (calls.push(rubric), raw),
+  })
+  expect(calls).toHaveLength(1)
+  expect(JSON.parse(calls[0].match(/信号词：(\[[^\]]*\])/)[1])).toEqual(WORDS)
+  if (field !== 'color') expect(calls[0]).toContain(value)
+  expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(formatColorYaml(edited))
   const backup = JSON.parse(readFileSync(join(dir, 'color.backup.json'), 'utf8'))
   expect(backup.rubric[index][field]).toBe(value)
   expect(logs).toEqual([
-    'colors: assigned 0 new word(s), pruned 0 stale word(s)',
+    `colors: llm prompt\n${calls[0]}`,
+    `colors: llm answer\n${raw}`,
+    'colors: regenerated 8 word(s) under current rubric',
     'colors: backup refreshed',
   ])
 })
 
-test('unchanged input with a current backup: stays current, zero llm calls', async () => {
+// #58 Part 3's designed edge, pinned as a non-regression for #72: CHECK 2 is
+// set-equality, so an intra-class reorder is neither drift nor a validation
+// error — the hand-ordered list survives a clean run byte-for-byte.
+test('intra-class reorder stays allowed: no drift, no rewrite, hand order survives', async () => {
+  const reordered = CANONICAL.replace('  words: [多, 不能空]', '  words: [不能空, 多]')
+  const dir = fixtureDir({ colorYaml: reordered })
+  const current = toBackup(WORDS, ASSIGNMENTS, colorEntries)
+  writeFileSync(join(dir, 'color.backup.json'), current)
+  const calls = []
+  await runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
+  expect(calls).toHaveLength(0)
+  expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(reordered)
+  expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(current)
+  expect(logs).toEqual([
+    'colors: assigned 0 new word(s), pruned 0 stale word(s)',
+    'colors: backup current',
+  ])
+})
+
+test('both checks match: zero llm calls, color.yaml and backup byte-unchanged, logs as today', async () => {
   const dir = fixtureDir()
   const current = toBackup(WORDS, ASSIGNMENTS, colorEntries)
   writeFileSync(join(dir, 'color.backup.json'), current)
   const calls = []
   await runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
   expect(calls).toHaveLength(0)
+  expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(current)
   expect(logs).toEqual([
     'colors: assigned 0 new word(s), pruned 0 stale word(s)',
