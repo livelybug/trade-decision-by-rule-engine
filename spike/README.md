@@ -22,7 +22,7 @@ cd spike && npm run gen                  # 消费 docs/FRD/sample-data，产物�
 node spike/scripts/assign-colors.mjs     # 仓库根目录等效写法：第一步 gen:colors
 node spike/scripts/gen-ui-schemas.mjs    # 仓库根目录等效写法：第二步 gen:ui-schemas
 # 可选参数 [sourceDir]（assign-colors）/ [sourceDir] [outDir]（gen-ui-schemas）：
-# 指定另外的源数据/输出目录（e2e 的 3/4 层嵌套 fixture 即用此入口）
+# 指定另外的源数据/输出目录（e2e 的 3/4 层嵌套 fixture 与下文 config 配置集即用此入口）
 ```
 
 `npm run gen` 串联两步：先 `gen:colors`（assign-colors.mjs，彩色分类的 LLM 步骤 — 检测到漂移才调用 API：color.backup.json 与 color.yaml 的 rubric/词表任一不一致、或备份缺失/损坏时，全量重问所有信号词，DeepSeek 走 openai 兼容 SDK，可用 LLM_BASE_URL/LLM_API_KEY/LLM_MODEL 换供应商），后 `gen:ui-schemas`（离线、确定性、fail-closed）。
@@ -78,6 +78,31 @@ git checkout -- spike/scripts/config-gen-color/
 rm -f spike/scripts/config-gen-color/3-no-backup/color.backup.json
 ```
 
+### 手动体验 gen:ui-schemas 的三个配置集（config 配置集）
+
+`spike/scripts/config/` 内置三套现成配置集，每套即一个 `[sourceDir]`，含生成器要读的四件套（indicator.yaml、signal-type.yaml、rules.yaml、color.yaml）；集 1/2 另含 `color.backup.json`，集 3 无备份（gen:ui-schemas 本身从不读它）。`color.yaml` / `color.backup.json` 承自 config-gen-color 各集的**真实 gen:colors 运行产出**；三套的 indicator/rules 内容刻意不同，产物形态随之不同（集 2/3 词表同承 #74 产出，signal-type.json 相同，其余四份互异）。手动运行必须带显式 outDir（集内已 gitignore 的 `out/`），否则会改写 live 的 `spike/src/generated/`：
+
+```bash
+cd spike && npm run gen:ui-schemas -- scripts/config/1-flat scripts/config/1-flat/out
+cd spike && npm run gen:ui-schemas -- scripts/config/2-nested scripts/config/2-nested/out
+cd spike && npm run gen:ui-schemas -- scripts/config/3-sub-aggregates scripts/config/3-sub-aggregates/out
+```
+
+每条命令在 `out/` 产出上文列出的五份 JSON（schema.json / uiSchema.json / formData.json / rules.json / signal-type.json）；`out/` 已 gitignore，重复演示无需还原（先删 `out/` 即可）。
+
+- **集 1 — 1-flat（平铺）**：3 个方向指标（t2）+ 1 个过滤指标（t5），无任何聚合 → rules.json 的 `indicators` 为空数组、schema.json 全平铺（深度 1）。带备份。
+- **集 2 — 2-nested（两层嵌套）**：位置聚合（derive）+ 顶层 decide → rules.json 首次出现聚合条目，schema.json 深度 2。带备份。
+- **集 3 — 3-sub-aggregates（子聚合三层）**：波段 → 形态（子聚合）→ 叶子，rules.json 里 波段 条目**内嵌** `indicators: [形态]`，schema.json 深度 3。无备份。
+
+集 1/2 的备份与词表恰好一致（当前），可**离线**跑完整 `npm run gen` 链（gen:colors 零 API 调用、文件字节不变，再 gen:ui-schemas）：
+
+```bash
+cd spike && npm run gen:colors -- scripts/config/1-flat        # → colors: backup current
+cd spike && npm run gen:ui-schemas -- scripts/config/1-flat scripts/config/1-flat/out
+```
+
+集 3 无备份，只跑 gen:ui-schemas 同样完全离线；若对它跑 gen:colors 会触发全量重问（需 LLM_API_KEY，且会改写 color.yaml 并生成未跟踪的 color.backup.json —— 还原：`git checkout -- spike/scripts/config/3-sub-aggregates/ && rm -f spike/scripts/config/3-sub-aggregates/color.backup.json`）。
+
 ## 测试
 
 ```bash
@@ -91,4 +116,5 @@ npm run lint                                          # oxlint
 
 - **端到端**（`scripts/gen-ui-schemas.e2e.test.mjs`）：以子进程跑真实生成脚本（`[sourceDir] [outDir]` 参数），消费 `scripts/e2e/3-level`、`scripts/e2e/4-level` 两组嵌套 fixture，断言五份产物与重复生成幂等；产物写入临时目录，测试结束自动清理
 - **gen:colors 演示配置集**（`scripts/config-gen-color.test.mjs`）：把五套 `config-gen-color/` 配置集各复制到临时目录、子进程实跑真实脚本（不动仓库文件），断言上文各场景的预期输出与"文件保持原样"；集 1/4/5 剥离 key 证明可离线，集 2/3 调真实 LLM 重问全部 5 词（无 key 时自动跳过）
+- **gen:ui-schemas 演示配置集**（`scripts/config.test.mjs`）：把三套 `config/` 配置集各复制到临时目录、以显式 outDir 子进程实跑真实生成器（不动仓库文件，live `src/generated` 断言不变），断言五份产物齐全、三套产物形态互异（平铺/两层/子聚合），且带备份的两套可剥离 key 离线跑完整 gen 链（backup current、文件字节不变）
 - **组件/逻辑测试**（`src/*.test.jsx`、`src/signal-stats.test.js`）：信号录入表单与统计逻辑

@@ -1,0 +1,13 @@
+# 平铺场景：仅顶层综合一条 decide 规则，无任何 derive 聚合。
+# 允许集 = t2 ∪ t5 = {多, 空, NA, 等待}。
+- rule: 1                        # 顶层综合（top）
+  default: 等待                  # fail-closed：无规则命中 → 不交易
+  decide:
+    - signal: 多
+      when:
+        - { signal: 多,   operator: greaterThanInclusive, value: 2 }   # 3 个方向指标多数决
+        - { signal: 等待, operator: equal, value: 0 }                  # 任何等待（t5）否决
+    - signal: 空                  # 对称
+      when:
+        - { signal: 空,   operator: greaterThanInclusive, value: 2 }
+        - { signal: 等待, operator: equal, value: 0 }

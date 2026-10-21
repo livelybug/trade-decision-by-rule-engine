@@ -1,0 +1,23 @@
+# 三层嵌套（子聚合）场景：rule 2（波段）聚合 动能(t2) + 子聚合 形态(rule 3)。
+# 允许集：rule 1 = t2 ∪ (t2 ∪ (t3 ∪ t5)) = {多, 空, NA, 临界点提醒, 等待}；
+#         rule 2（波段）= t2 ∪ t3 ∪ t5；rule 3（形态）= t3 ∪ t5。
+- rule: 1                        # 顶层综合（top）
+  default: 等待                  # fail-closed：无规则命中 → 不交易
+  decide:
+    - signal: 多
+      when:
+        - { signal: 多,   operator: greaterThanInclusive, value: 2 }   # 趋势+动能多数决
+        - { signal: 等待, operator: equal, value: 0 }                  # 任何等待（t5）否决
+    - signal: 空                  # 对称
+      when:
+        - { signal: 空,   operator: greaterThanInclusive, value: 2 }
+        - { signal: 等待, operator: equal, value: 0 }
+- rule: 2                        # 波段：动能(t2) + 形态的一张派生票
+  default: 等待                  # 等待 ∈ t5 —— 递归叶子并集，与形态规则自身产出无关
+  derive:
+    - { signal: 多, operator: greaterThanInclusive, value: 2 }
+    - { signal: 空, operator: greaterThanInclusive, value: 2 }
+- rule: 3                        # 形态：临界位(t3) + 过滤(t5)
+  default: NA
+  derive:
+    - { signal: 临界点提醒, operator: greaterThanInclusive, value: 1 }   # 任一临界位触发即提醒

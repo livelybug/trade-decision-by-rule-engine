@@ -1,0 +1,16 @@
+# 两层嵌套：位置（聚合 t1）→ 支撑阻力/临界位（叶子 t5/t3）。
+# 与平铺集的差别：出现 derive 聚合（rule 2），rules.json 的 indicators 非空。
+# 词表/备份承自 config-gen-color/2-drifted-backup 的 gen:colors 运行产出。
+- name: 趋势
+  type: 2
+- name: 连续同向线
+  type: 3
+- name: 位置
+  type: 1
+  children:
+    - name: 支撑阻力
+      type: 5
+    - name: 临界位
+      type: 3
+  rule: 2
+- rule: 1

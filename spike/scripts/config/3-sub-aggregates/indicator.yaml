@@ -1,0 +1,20 @@
+# 三层嵌套（子聚合）：波段（聚合 t1）→ 动能(t2) + 形态（子聚合 t1）→ 临界位(t3)/过滤(t5)。
+# 与两层集的差别：聚合里套聚合，rules.json 里 波段 条目内嵌 indicators:[形态]。
+# 词表承自 config-gen-color/3-no-backup 的 gen:colors 运行产出；本集不带备份。
+- name: 趋势
+  type: 2
+- name: 波段
+  type: 1
+  children:
+    - name: 动能
+      type: 2
+    - name: 形态
+      type: 1
+      children:
+        - name: 临界位
+          type: 3
+        - name: 过滤
+          type: 5
+      rule: 3
+  rule: 2
+- rule: 1
