@@ -121,7 +121,7 @@ test('color.yaml validation fails closed: unknown key, duplicate class, duplicat
   )
 })
 
-test('signal-type validation fails closed: unknown key, missing type, missing/scalar/non-string signals', () => {
+test('signal-type validation fails closed: unknown key, missing type, missing/scalar/non-string signals, duplicate word in one type', () => {
   const typoKey = clone(signalTypes)
   typoKey[1] = { type: 2, signal: ['多', '空', 'NA', '等待'] }
   expect(() => planAssignment(typoKey, colorEntries)).toThrow('unknown key signal for signal type 2')
@@ -148,6 +148,12 @@ test('signal-type validation fails closed: unknown key, missing type, missing/sc
   nonStringSignals[1].signals = ['多', 2]
   expect(() => planAssignment(nonStringSignals, colorEntries)).toThrow(
     'signals for signal type 2 must contain only strings'
+  )
+
+  const dupSignal = clone(signalTypes)
+  dupSignal[1].signals.push('多')
+  expect(() => planAssignment(dupSignal, colorEntries)).toThrow(
+    'duplicate signal word 多 for signal type 2'
   )
 })
 
@@ -362,6 +368,31 @@ test('same-class duplicate word: named error before any LLM call or write, both 
   await expect(
     runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
   ).rejects.toThrow('duplicate word 多 in color class long')
+  expect(calls).toHaveLength(0)
+  expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(yamlBefore)
+  expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(backupBefore)
+  expect(logs).toEqual([])
+})
+
+// A word repeated inside one type's own signals list is a validation error
+// (same blind-spot shape as the same-class duplicate above): the first-seen
+// union silently dedupes it, so the backup would never show it — reject it
+// in validation, before any LLM call or write. Cross-type repeats (NA under
+// several types) stay legal; only one type's own list is checked.
+test('duplicate signal word in one type: named error before any LLM call or write, both files untouched', async () => {
+  const dir = fixtureDir({
+    signalTypeYaml: readFileSync(join(SAMPLE_DIR, 'signal-type.yaml'), 'utf8').replace(
+      '  signals: [多, 空, NA, 等待]',
+      '  signals: [多, 多, 空, NA, 等待]'
+    ),
+  })
+  writeFileSync(join(dir, 'color.backup.json'), toBackup(WORDS, ASSIGNMENTS, colorEntries))
+  const yamlBefore = readFileSync(join(dir, 'color.yaml'), 'utf8')
+  const backupBefore = readFileSync(join(dir, 'color.backup.json'), 'utf8')
+  const calls = []
+  await expect(
+    runAssignColors({ sourceDir: dir, llm: async () => (calls.push(1), 'long') })
+  ).rejects.toThrow('duplicate signal word 多 for signal type 2')
   expect(calls).toHaveLength(0)
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(yamlBefore)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(backupBefore)

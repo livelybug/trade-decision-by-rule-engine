@@ -72,6 +72,16 @@ function checkSignalTypes(entries) {
     if (entry.signals.some((word) => typeof word !== 'string')) {
       throw new Error(`signals for signal type ${entry.type} must contain only strings`)
     }
+    // A word may repeat ACROSS types (NA under several — the first-seen union
+    // exists for that), but twice inside one type's own list is a hand-edit
+    // slip the union would silently dedupe, so it fails closed here instead.
+    const seen = new Set()
+    for (const word of entry.signals) {
+      if (seen.has(word)) {
+        throw new Error(`duplicate signal word ${word} for signal type ${entry.type}`)
+      }
+      seen.add(word)
+    }
   }
 }
 
