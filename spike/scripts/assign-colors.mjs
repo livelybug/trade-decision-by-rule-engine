@@ -222,7 +222,7 @@ export const toBackup = (words, assignments, entries) =>
 
 // OpenAI-compatible client (DeepSeek by default), provider swappable via
 // LLM_BASE_URL / LLM_API_KEY / LLM_MODEL. The SDK is imported lazily inside
-// the construction so the nothing-to-do path never loads it.
+// the construction so the no-drift path never loads it.
 async function makeLlm() {
   // spike/.env is the fallback source for the env knobs below — nothing else
   // loads that file, so without this the CLI only works after the shell
@@ -237,7 +237,7 @@ async function makeLlm() {
   const apiKey = process.env.LLM_API_KEY ?? process.env.DEEPSEEK_API_KEY
   if (!apiKey) {
     throw new Error(
-      'no LLM API key: set DEEPSEEK_API_KEY (or LLM_API_KEY), or hand-assign the new word(s) in color.yaml'
+      "no LLM API key: set DEEPSEEK_API_KEY (or LLM_API_KEY), or hand-assign every word's class in color.yaml"
     )
   }
   const { default: OpenAI } = await import('openai')
@@ -265,40 +265,47 @@ async function makeLlm() {
 // exactly a plan with nothing todo and nothing stale. A missing or unparseable
 // backup is drift too; any drift triggers full regeneration.
 function detectDrift(backupPath, plan, colorEntries) {
-  if (!existsSync(backupPath)) return { drift: true }
+  const previous = existsSync(backupPath) ? readFileSync(backupPath, 'utf8') : null
+  if (previous === null) return { drift: true, previous }
   let backup
   try {
-    backup = JSON.parse(readFileSync(backupPath, 'utf8'))
+    backup = JSON.parse(previous)
   } catch (error) {
     console.log(`colors: color.backup.json unparseable (${error.message}); regenerating`)
-    return { drift: true }
+    return { drift: true, previous }
   }
   const wordsMatch = plan.todo.length === 0 && plan.stale.length === 0
-  return { drift: !wordsMatch || !isDeepStrictEqual(backup?.rubric, toRubric(colorEntries)) }
+  return {
+    drift: !wordsMatch || !isDeepStrictEqual(backup?.rubric, toRubric(colorEntries)),
+    previous,
+  }
 }
+
+// Drift's input to assignColors: keep the words, forget every assignment, so
+// the whole signal union is todo and each list is rebuilt from scratch.
+const toRegeneratePlan = (plan) => ({ ...plan, assigned: {}, todo: plan.words, stale: [] })
 
 export async function runAssignColors({ sourceDir = SOURCE_DIR, llm } = {}) {
   const signalTypes = load(readFileSync(join(sourceDir, 'signal-type.yaml'), 'utf8'))
   const colorEntries = load(readFileSync(join(sourceDir, 'color.yaml'), 'utf8'))
   const plan = planAssignment(signalTypes, colorEntries)
-  const { drift } = detectDrift(join(sourceDir, 'color.backup.json'), plan, colorEntries)
+  const backupPath = join(sourceDir, 'color.backup.json')
+  const { drift, previous } = detectDrift(backupPath, plan, colorEntries)
   // Only construct the real caller on drift: the both-checks-match path must
   // work (and stay offline) without any API key. Drift discards every existing
   // word list and re-asks the whole signal union from scratch.
   const caller = llm ?? (drift ? await makeLlm() : undefined)
   const { entries, words, assignments, todoCount, staleCount } = await assignColors(
-    drift ? { ...plan, assigned: {}, todo: plan.words, stale: [] } : plan,
+    drift ? toRegeneratePlan(plan) : plan,
     drift ? colorEntries.map((entry) => ({ ...entry, words: [] })) : colorEntries,
     caller
   )
-  const backupPath = join(sourceDir, 'color.backup.json')
-  const previous = existsSync(backupPath) ? readFileSync(backupPath, 'utf8') : null
   const backup = toBackup(words, assignments, entries)
   writeFileSync(join(sourceDir, 'color.yaml'), formatColorYaml(entries))
   if (backup !== previous) writeFileSync(backupPath, backup)
   console.log(
     drift
-      ? `colors: regenerated ${words.length} word(s) under current rubric`
+      ? `colors: regenerated ${todoCount} word(s) under current rubric`
       : `colors: assigned ${todoCount} new word(s), pruned ${staleCount} stale word(s)`
   )
   console.log(

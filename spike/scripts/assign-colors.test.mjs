@@ -84,6 +84,10 @@ const clone = (x) => structuredClone(x)
 const rubricFor = (words) =>
   `把交易信号词归入恰好一个类别。\n\n类别（class: 判据）：\n- long: 看多，或明确限制做空\n- short: 看空，或明确限制做多\n- neutral: 无方向含义（不适用/仅提醒），也是兜底\n- not-ready: 数据或条件未就绪，暂不给方向\n\n信号词：${JSON.stringify(words)}\n\n只输出一个 JSON 对象（信号词→类别名），形如 {"信号词": "类别名"}：键与信号词完全一致，值只能取类别名（long/short/neutral/not-ready），不要任何其他文字。`
 
+// A recording fake llm: pushes each asked rubric into `calls`, answers the
+// fixed raw text.
+const recordingLlm = (calls, answer) => async (rubric) => (calls.push(rubric), answer)
+
 // ── planAssignment ──
 
 test('shipped sample data: all 8 words assigned in first-seen order, no todo, no stale', () => {
@@ -274,10 +278,7 @@ test('toBackup: 2-space JSON + trailing newline, rubric mirrored minus words, as
 test('deleted backup: full regenerate — every word re-asked, backup written', async () => {
   const dir = fixtureDir()
   const calls = []
-  await runAssignColors({
-    sourceDir: dir,
-    llm: async (rubric) => (calls.push(rubric), JSON.stringify(ASSIGNMENTS)),
-  })
+  await runAssignColors({ sourceDir: dir, llm: recordingLlm(calls, JSON.stringify(ASSIGNMENTS)) })
   expect(calls).toEqual([rubricFor(WORDS)])
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
@@ -313,10 +314,7 @@ test('one new signal word: full re-ask of every word, lists rebuilt as exactly t
   // into ONE call answered by one JSON object.
   const raw = JSON.stringify(assignments)
   const calls = []
-  await runAssignColors({
-    sourceDir: dir,
-    llm: async (rubric) => (calls.push(rubric), raw),
-  })
+  await runAssignColors({ sourceDir: dir, llm: recordingLlm(calls, raw) })
   expect(calls).toEqual([rubricFor(WITH_NEW_WORD_UNION)])
   // Lists are rebuilt from scratch in first-seen union order — 强势突破 slots
   // after 多, not appended at the end.
@@ -361,7 +359,7 @@ test('missing API key on a regenerate path: named fail-closed error, both files 
   vi.stubEnv('DEEPSEEK_API_KEY', '')
   const dir = fixtureDir()
   await expect(runAssignColors({ sourceDir: dir })).rejects.toThrow(
-    'no LLM API key: set DEEPSEEK_API_KEY (or LLM_API_KEY), or hand-assign the new word(s) in color.yaml'
+    "no LLM API key: set DEEPSEEK_API_KEY (or LLM_API_KEY), or hand-assign every word's class in color.yaml"
   )
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
   expect(existsSync(join(dir, 'color.backup.json'))).toBe(false)
@@ -374,10 +372,7 @@ test('unparseable backup: named warning, full regenerate overwrites the bad back
   const dir = fixtureDir()
   writeFileSync(join(dir, 'color.backup.json'), '{not json')
   const calls = []
-  await runAssignColors({
-    sourceDir: dir,
-    llm: async (rubric) => (calls.push(rubric), JSON.stringify(ASSIGNMENTS)),
-  })
+  await runAssignColors({ sourceDir: dir, llm: recordingLlm(calls, JSON.stringify(ASSIGNMENTS)) })
   expect(calls).toEqual([rubricFor(WORDS)])
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
     toBackup(WORDS, ASSIGNMENTS, colorEntries)
@@ -467,10 +462,7 @@ test('stale word: full regenerate rebuilds lists from the union, stale word vani
   })
   writeFileSync(join(dir, 'color.backup.json'), toBackup(['多'], { 多: 'long' }, colorEntries))
   const calls = []
-  await runAssignColors({
-    sourceDir: dir,
-    llm: async (rubric) => (calls.push(rubric), JSON.stringify(ASSIGNMENTS)),
-  })
+  await runAssignColors({ sourceDir: dir, llm: recordingLlm(calls, JSON.stringify(ASSIGNMENTS)) })
   expect(calls).toEqual([rubricFor(WORDS)])
   expect(readFileSync(join(dir, 'color.yaml'), 'utf8')).toBe(CANONICAL)
   expect(readFileSync(join(dir, 'color.backup.json'), 'utf8')).toBe(
@@ -510,10 +502,7 @@ test.each([
   // the prompt rubric).
   const raw = JSON.stringify(answers)
   const calls = []
-  await runAssignColors({
-    sourceDir: dir,
-    llm: async (rubric) => (calls.push(rubric), raw),
-  })
+  await runAssignColors({ sourceDir: dir, llm: recordingLlm(calls, raw) })
   expect(calls).toHaveLength(1)
   expect(JSON.parse(calls[0].match(/信号词：(\[[^\]]*\])/)[1])).toEqual(WORDS)
   if (field !== 'color') expect(calls[0]).toContain(value)
