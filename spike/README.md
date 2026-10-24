@@ -27,7 +27,7 @@ node spike/scripts/gen-ui-schemas.mjs    # 仓库根目录等效写法：第二�
 
 `npm run gen` 串联两步：先 `gen:colors`（assign-colors.mjs，彩色分类的 LLM 步骤 — 检测到漂移才调用 API：color.backup.json 与 color.yaml 的 rubric/词表任一不一致、或备份缺失/损坏时，全量重问所有信号词，DeepSeek 走 openai 兼容 SDK，可用 LLM_BASE_URL/LLM_API_KEY/LLM_MODEL 换供应商），后 `gen:ui-schemas`（离线、确定性、fail-closed）。
 
-输入 `docs/FRD/sample-data/` 的 YAML 源数据（indicator.yaml、signal-type.yaml、rules.yaml、color.yaml）与备份 color.backup.json（漂移检测器：class/color/note rubric 镜像 + 词表/分配快照，任一漂移或备份缺失/损坏即触发全量重问，全部一致时零 API 调用），在 `spike/src/generated/` 产出五份 JSON：
+输入 `docs/FRD/sample-data/` 的 YAML 源数据（indicator.yaml、signal-type.yaml、rules.yaml、color.yaml）与可选的 color.backup.json（缺失时视为漂移、全量重问后自动生成，此后作为漂移检测输入：class/color/note rubric 镜像 + 词表/分配快照，任一漂移或备份损坏即触发全量重问，全部一致时零 API 调用），在 `spike/src/generated/` 产出五份 JSON：
 
 - **schema.json / uiSchema.json / formData.json**（RJSF 表单的 what/how/data）：来自 indicator.yaml + signal-type.yaml
 - **rules.json**（json-rules-engine 可直接执行，与 spike/src/engine 样例同构的 `/indicators/top`）：来自 indicator.yaml 的 `rule: N` 绑定 + rules.yaml + signal-type.yaml
