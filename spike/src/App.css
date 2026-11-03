@@ -256,7 +256,7 @@
 .signal-entry .sig select {
   height: 44px;
   width: 9em;
-  border: 1px solid var(--hairline);
+  border: 1.5px solid var(--ink-muted-48);
   border-radius: var(--r-pill);
   padding: 0 16px;
   background: var(--canvas);
@@ -265,7 +265,7 @@
   text-align: center;
   text-align-last: center;
   cursor: pointer;
-  color: var(--c-wait);
+  color: var(--ink-muted-80);
   transition:
     border-color var(--t-fast),
     color var(--t-fast);
