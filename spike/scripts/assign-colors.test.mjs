@@ -29,7 +29,7 @@ const CANONICAL = `- class: long
   note: 无方向含义（不适用/仅提醒），也是兜底
   words: [NA, 临界点提醒]
 - class: not-ready
-  color: amber
+  color: orange
   note: 数据或条件未就绪，暂不给方向
   words: [等待, 未就绪]
 `
