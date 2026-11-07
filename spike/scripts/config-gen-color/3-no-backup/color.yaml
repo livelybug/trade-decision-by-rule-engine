@@ -11,6 +11,6 @@
   note: 无方向含义（不适用/仅提醒），也是兜底
   words: []
 - class: not-ready
-  color: amber
+  color: orange
   note: 数据或条件未就绪，暂不给方向
   words: []

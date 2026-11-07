@@ -17,7 +17,7 @@
     },
     {
       "class": "not-ready",
-      "color": "amber",
+      "color": "orange",
       "note": "数据或条件未就绪，暂不给方向"
     }
   ],
