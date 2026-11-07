@@ -29,7 +29,7 @@ node spike/scripts/gen-ui-schemas.mjs    # 仓库根目录等效写法：第二�
 
 输入 `docs/FRD/sample-data/` 的 YAML 源数据（indicator.yaml、signal-type.yaml、rules.yaml、color.yaml）与可选的 color.backup.json（缺失时视为漂移、全量重问后自动生成，此后作为漂移检测输入：class/color/note rubric 镜像 + 词表/分配快照，任一漂移或备份损坏即触发全量重问，全部一致时零 API 调用），在 `spike/src/generated/` 产出五份 JSON：
 
-- **schema.json / uiSchema.json / formData.json**（RJSF 表单的 what/how/data）：来自 indicator.yaml + signal-type.yaml
+- **schema.json / uiSchema.json / formData.json**（RJSF 表单的 what/how/data）：来自 indicator.yaml + signal-type.yaml  
 - **rules.json**（json-rules-engine 可直接执行，与 spike/src/engine 样例同构的 `/indicators/top`）：来自 indicator.yaml 的 `rule: N` 绑定 + rules.yaml + signal-type.yaml
 - **signal-type.json**（每个信号词的展示类别 long/short/neutral/not-ready，顺序保持）：来自 signal-type.yaml + color.yaml
 
