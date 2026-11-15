@@ -21,8 +21,10 @@
 //   top.sources 自 input 展开；展开节点表每次运行 dump 到旁边
 //   rules-expanded.json（debug）。
 //   Tally keys（每个节点计票的词汇表）逐节点计算：叶子 = 自身 type 的枚举；
-//   聚合 = 票源枚举并集（已列名子聚合贡献 derive∪default，见 ADR 0001）。代码
-//   零枚举字面量 —— 全部词汇自文件流入，机制语言无关。
+//   聚合 = 票源枚举并集（已列名子聚合贡献 derive∪default，见 ADR 0001）。NA =
+//   弃权（不适用，#86）：从 votesOf 与所有枚举并集剥除，永不入键；但 NA 引用
+//   （derive/default/decide）恒合法。除 NA 外代码零枚举字面量 —— 其余词汇全部
+//   自文件流入，机制语言无关。
 //   NOTE: engine.run({ userInput }) — run() registers each top-level key of
 //   its argument as a fact, hence the braces.
 import { Engine } from 'json-rules-engine'
@@ -36,9 +38,10 @@ import { Engine } from 'json-rules-engine'
 // 三文件契约：叶子枚举查 signal-type.json（input 叶子内嵌 type）；计票键逐节点
 // 计算 = 票源枚举并集（叶子 = 自身枚举；已列名子聚合 = derive∪default）。加载期
 // fail-fast（均 throw、报错含指标名）：叶子缺 type / type 不在表内 / signal ∉
-// 枚举；derive/default/decide 引用 ∉ 所在节点计票键（计票键为空 = 子树整体缺席
-// 时改对照全枚举并集；缺席子树运行时仍只投 default）。default 必填——机制层零
-// 枚举字面量，全部词汇自文件流入。
+// 枚举；derive/default/decide 引用 ∉ 所在节点计票键（NA 引用恒合法；计票键为
+// 空 = 子树整体缺席时改对照全枚举并集，空枚举子源亦把全枚举并集并入父键——半填
+// 表单下 top 引用不误炸；缺席子树运行时仍只投 default）。default 必填——除 NA
+// 弃权词外机制层零枚举字面量，全部词汇自文件流入。
 // priority 按深度自动分层 depth×100（条目可手动覆盖）：引擎按 priority 桶高→低
 // 串行求值，故每条 parent→child 边都要求 child.priority > parent.priority，
 // 违反即 throw（含节点名）；另校验名字全局唯一（fact key 会互相覆盖）与禁含
@@ -62,7 +65,7 @@ export function expandRules(reduced, userInput, signalTypes) {
       throw new Error(`expandRules: leaf "${name}" has unknown type ${JSON.stringify(leaf.type)}`)
     if (!signals.includes(leaf.signal))
       throw new Error(`expandRules: leaf "${name}" signal ${JSON.stringify(leaf.signal)} is not in the type ${leaf.type} enumeration ${JSON.stringify(signals)}`)
-    return signals
+    return signals.filter(s => s !== NA)            // 校验对照原枚举（NA 叶子合法）；并集贡献剥 NA
   }
   // 整子树叶子枚举并集（沿途校验子树内每个叶子）
   const subtreeUnion = (node, name, out = new Set()) => {
@@ -71,9 +74,21 @@ export function expandRules(reduced, userInput, signalTypes) {
     for (const [k, v] of Object.entries(node)) subtreeUnion(v, `${name}.${k}`, out)
     return out
   }
-  const votesOf = node => new Set([...node.derive.map(d => d.signal), node.default])  // 已列名子聚合可投票域 = derive∪default
-  const universe = new Set([...signalTypes.values()].flat())  // 声明票域 = 全类型枚举并集（子树缺席、计票键为空时的校验依据）
-  const assertInTally = (name, tally, ref) => {       // 引用 ∉ 计票键 → throw（含指标名）；空键节点改对照全枚举并集——
+  // NA = 弃权（不适用，#86）：永不入任何计票键（votesOf 与所有枚举并集均剥除），
+  // 但作为引用（derive/default/decide）恒合法——S&R `default: NA` 这类弃权默认
+  // 必须能通过装载校验并继续生成。这是机制层唯一硬编码枚举字面量。
+  const NA = 'NA'
+  const votesOf = node => new Set([...node.derive.map(d => d.signal), node.default].filter(s => s !== NA))  // 已列名子聚合可投票域 = derive∪default（剥 NA）
+  const universe = new Set([...signalTypes.values()].flat().filter(s => s !== NA))  // 声明票域 = 全类型枚举并集剥 NA（子树缺席、计票键为空时的校验依据）
+  // 空枚举子源 → 父键改并入全枚举并集（宽门延伸，#86）：键在而无票的直填行/
+  // 空子组（映射层 {} 形态）在校验期可投任何已声明词，父键不得因它缺席而漏词
+  // ——半填表单下 top.decide 引用方向词不再误炸；运行期空子源仍一票不投。
+  const addWords = (union, words) => {
+    if (!words.length) { for (const s of universe) union.add(s); return }
+    for (const s of words) union.add(s)
+  }
+  const assertInTally = (name, tally, ref) => {       // 引用 ∉ 计票键 → throw（含指标名）；NA 引用恒合法；空键节点改对照全枚举并集——
+    if (ref === NA) return                           // 弃权词可被任何 derive/default/decide 引用
     const absent = tally.size === 0                  // 缺席子树的 derive∪default 仍并入父键，未校验引用不得由此洗白
     const domain = absent ? universe : tally
     if (domain.has(ref)) return
@@ -117,11 +132,11 @@ export function expandRules(reduced, userInput, signalTypes) {
         }
         else if (isLeaf(v)) {
           sources.push({ path: `${path}.${k}.signal` })
-          for (const s of leafEnum(v, k)) union.add(s)
+          addWords(union, leafEnum(v, k))
         }
         else {
           sources.push({ path: `${path}.${k}`, group: true })
-          for (const s of subtreeUnion(v, k)) union.add(s)
+          addWords(union, [...subtreeUnion(v, k)])
         }
       }
       for (const child of children) if (!(child.name in inputs)) {  // 输入缺席的子聚合仍投一票 default
@@ -158,7 +173,9 @@ export function expandRules(reduced, userInput, signalTypes) {
       path: `$.signals.${name}.signal` }))
   if (typeof reduced.top.default !== 'string' || !reduced.top.default)
     throw new Error('expandRules: top is missing "default"')
-  const topTally = new Set([...directs.flatMap(d => d.signals), ...aggregates.flatMap(a => [...votesOf(a)])])
+  const topTally = new Set()
+  for (const d of directs) addWords(topTally, d.signals)
+  for (const a of aggregates) addWords(topTally, [...votesOf(a)])
   for (const [i, dec] of reduced.top.decide.entries()) {  // 派发动作本身也 ∈ 顶层计票键（#28），报错定位到条目
     assertInTally(`top.decide[${i}]`, topTally, dec.signal)
     for (const w of dec.when) assertInTally('top', topTally, w.signal)

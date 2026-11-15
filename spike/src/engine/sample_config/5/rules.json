@@ -8,7 +8,7 @@
       ]
     },
     {
-      "name": "Forecast", "priority": 100, "default": "NA",
+      "name": "Forecast", "priority": 100, "default": "未就绪",
       "derive": [
         { "signal": "未就绪", "operator": "greaterThanInclusive", "value": 1 }
       ]
@@ -21,14 +21,12 @@
       { "signal": "多", "when": [
         { "signal": "多", "operator": "greaterThanInclusive", "value": 2 },
         { "signal": "等待", "operator": "equal", "value": 0 },
-        { "signal": "不能多", "operator": "equal", "value": 0 },
-        { "signal": "未就绪", "operator": "equal", "value": 0 }
+        { "signal": "不能多", "operator": "equal", "value": 0 }
       ]},
       { "signal": "空", "when": [
         { "signal": "空", "operator": "greaterThanInclusive", "value": 2 },
         { "signal": "等待", "operator": "equal", "value": 0 },
-        { "signal": "不能空", "operator": "equal", "value": 0 },
-        { "signal": "未就绪", "operator": "equal", "value": 0 }
+        { "signal": "不能空", "operator": "equal", "value": 0 }
       ]}
     ]
   }

@@ -3,9 +3,11 @@
 // src/generated/rules.json 在此被直接引用（不做副本——副本会静默漂移，验证对象必须
 // 是生成物本身），配 sample_config/gen/ 手写样例输入（指标名与 indicator.yaml 一致）
 // 逐场景实跑，验证 ADR 0001 已定语义：多数决 ≥2 容忍 1 票反向、任何等待一票否决、
-// 不能多/不能空/未就绪否决、无命中默认等待。期望输出与 README「Generated rules.json
-// verification（issue #18）」同步维护；一条命令的复现方式亦记录在该节。指标行序 =
-// indicator.yaml 序（直接指标先、聚合后）。
+// 不能多/不能空否决、无命中默认等待；未就绪不再否决（#86 决策 a——Forecast 未完成
+// 只降级自身展示，不阻止交易，input-not-ready 即其钉）。NA = 不适用不是票（#86）：
+// 样例输入不再携带 NA 叶子，聚合空 children（整组不适用）只投 default。期望输出与
+// README「Generated rules.json verification（issue #18）」同步维护；一条命令的复现
+// 方式亦记录在该节。指标行序 = indicator.yaml 序（直接指标先、聚合后）。
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -19,28 +21,23 @@ const GEN_RULES = '../generated/rules.json'   // 生成物原件，单一事实�
 const cases = [
   ['多数决：2多1空 → 多（≥2 容忍 1 票反向）', 'input-majority.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '多', '连续 4 根同向线': '临界点提醒', 'Dows 123': '空',
-      'MAs flatten or oscillate no trade': 'NA', 'HTF(+1) MAs flatten or oscillate no trade': 'NA',
-      'S&R(支撑阻力)': 'NA', 'Forecast': 'NA', 'overall': '多' }],
+      'S&R(支撑阻力)': 'NA', 'Forecast': '未就绪', 'overall': '多' }],
   ['任何等待一票否决：t5 过滤票 等待 → 综合 等待', 'input-wait-veto.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '多', '连续 4 根同向线': '临界点提醒', 'Dows 123': '空',
-      'MAs flatten or oscillate no trade': '等待', 'HTF(+1) MAs flatten or oscillate no trade': 'NA',
-      'S&R(支撑阻力)': 'NA', 'Forecast': 'NA', 'overall': '等待' }],
+      'MAs flatten or oscillate no trade': '等待',
+      'S&R(支撑阻力)': 'NA', 'Forecast': '未就绪', 'overall': '等待' }],
   ['S&R 否决：不能多 → 2多多数被否 → 综合 等待', 'input-no-long.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '多', '连续 4 根同向线': '临界点提醒', 'Dows 123': '空',
-      'MAs flatten or oscillate no trade': 'NA', 'HTF(+1) MAs flatten or oscillate no trade': 'NA',
-      'S&R(支撑阻力)': '不能多', 'Forecast': 'NA', 'overall': '等待' }],
+      'S&R(支撑阻力)': '不能多', 'Forecast': '未就绪', 'overall': '等待' }],
   ['S&R 否决：不能空 → 2空多数被否 → 综合 等待', 'input-no-short.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '空', '连续 4 根同向线': '临界点提醒', 'Dows 123': '空',
-      'MAs flatten or oscillate no trade': 'NA', 'HTF(+1) MAs flatten or oscillate no trade': 'NA',
-      'S&R(支撑阻力)': '不能空', 'Forecast': 'NA', 'overall': '等待' }],
-  ['Forecast 否决：未就绪 → 综合 等待', 'input-not-ready.json',
+      'S&R(支撑阻力)': '不能空', 'Forecast': '未就绪', 'overall': '等待' }],
+  ['Forecast 未就绪不再否决（#86 决策 a）→ 2多多数照常 → 综合 多', 'input-not-ready.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '多', '连续 4 根同向线': '临界点提醒', 'Dows 123': '空',
-      'MAs flatten or oscillate no trade': 'NA', 'HTF(+1) MAs flatten or oscillate no trade': 'NA',
+      'S&R(支撑阻力)': 'NA', 'Forecast': '未就绪', 'overall': '多' }],
+  ['无规则命中 → top.default 等待（1多1空 均无多数）', 'input-no-hit.json',
+    { 'EMA89 + DKX': '多', 'HHHL / LHLL': '空', '连续 4 根同向线': '临界点提醒',
       'S&R(支撑阻力)': 'NA', 'Forecast': '未就绪', 'overall': '等待' }],
-  ['无规则命中 → top.default 等待（1多1空1NA 均无多数）', 'input-no-hit.json',
-    { 'EMA89 + DKX': '多', 'HHHL / LHLL': '空', '连续 4 根同向线': '临界点提醒', 'Dows 123': 'NA',
-      'MAs flatten or oscillate no trade': 'NA', 'HTF(+1) MAs flatten or oscillate no trade': 'NA',
-      'S&R(支撑阻力)': 'NA', 'Forecast': 'NA', 'overall': '等待' }],
 ]
 for (const [name, input, expected] of cases) {
   test(`生成的 rules.json：${name}`, async () => {
@@ -63,7 +60,6 @@ test('生成的 rules.json：S&R 双触发 → 综合 等待（已知竞态，S&
   expect(['不能空', '不能多']).toContain(tree['S&R(支撑阻力)'])
   tree['S&R(支撑阻力)'] = '不能空|不能多'                       // 归一竞态值后整树比对
   expect(tree).toEqual(
-    { 'EMA89 + DKX': '多', 'HHHL / LHLL': '空', '连续 4 根同向线': '临界点提醒', 'Dows 123': 'NA',
-      'MAs flatten or oscillate no trade': 'NA', 'HTF(+1) MAs flatten or oscillate no trade': 'NA',
-      'S&R(支撑阻力)': '不能空|不能多', 'Forecast': 'NA', 'overall': '等待' })
+    { 'EMA89 + DKX': '多', 'HHHL / LHLL': '空', '连续 4 根同向线': '临界点提醒',
+      'S&R(支撑阻力)': '不能空|不能多', 'Forecast': '未就绪', 'overall': '等待' })
 })

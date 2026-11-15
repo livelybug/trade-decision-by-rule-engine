@@ -52,8 +52,8 @@ test('初始 formData：全部未录入，叶子皆为 {}，树形与指标树�
   })
 })
 
-// 规格文档的输入→输出示例：部分填写（嵌套已录、另有未录入行）。
-test('部分填写：嵌套已录 + 未录入行并存，未录入映射为 {}', () => {
+// 规格文档的输入→输出示例：部分填写（嵌套已录、另有未录入行与 NA 不适用行）。
+test('部分填写：嵌套已录 + 未录入/NA 行并存，两者皆映射为 {}', () => {
   const partial = {
     indicators: [
       { id: 1, name: 'HHHL / LHLL', signal: '多' },
@@ -74,7 +74,7 @@ test('部分填写：嵌套已录 + 未录入行并存，未录入映射为 {}',
       'S&R(支撑阻力)': {
         children: {
           'No short fall close to S': { signal: '等待' },
-          'No long up close to R': { signal: 'NA' },
+          'No long up close to R': {},
         },
       },
       'MAs flatten or oscillate no trade': {},
@@ -82,11 +82,13 @@ test('部分填写：嵌套已录 + 未录入行并存，未录入映射为 {}',
   })
 })
 
-test('signal 值原样直传：映射层不持有枚举转换表', () => {
+// NA = 不适用，不是一张票：同未录入映射为 {}。这是映射层唯一的硬编码
+// 枚举字面量（FRD 无枚举转换表规则的唯一文档化例外，#86）。
+test('signal 值原样直传（NA 除外）：NA 同未录入映射为 {}', () => {
   expect(toFacts(flat(['多', 'NA', 'unknown value']))).toStrictEqual({
     signals: {
       'row 0': { signal: '多' },
-      'row 1': { signal: 'NA' },
+      'row 1': {},
       'row 2': { signal: 'unknown value' },
     },
   })
@@ -109,14 +111,14 @@ test('FRD 完整样例映射为键控嵌套 facts 1', () => {
       'S&R(支撑阻力)': {
         children: {
           'No short fall close to S': { signal: '等待' },
-          'No long up close to R': { signal: 'NA' },
+          'No long up close to R': {},
         },
       },
       'MAs flatten or oscillate no trade': { signal: '等待' },
       'HTF(+1) MAs flatten or oscillate no trade': { signal: '等待' },
       Forecast: {
         children: {
-          'Expected price movement': { signal: 'NA' },
+          'Expected price movement': {},
           'SL too small': { signal: '未就绪' },
         },
       },

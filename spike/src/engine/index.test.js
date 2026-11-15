@@ -56,6 +56,21 @@ test('计票键断言：空键（子树缺席）→ 宽门放行，不 throw（#
   expect(cfg.nodes.find(n => n.name === 'vol').tally).toEqual([])  // 宽门前提：键确为空
 })
 
+// #86：NA 叶子被映射层删除后，半填表单的直填行可能是空枚举子源（键在、无票）。
+// 空枚举子源须把全枚举并集并入父键——否则 top.decide 引用「多」在首个半填
+// 表单上即误炸（审计复现），阻塞 #80/#41。S&R default: NA（弃权）同时必须
+// 保持合法。输入形状 = 映射层 {} 形态：直填行键在、signal 缺省；聚合组空 children。
+test('半填表单（#86）：空枚举子源并入全枚举并集，top.decide 引用不误炸', () => {
+  const halfFilled = { signals: {
+    'EMA89 + DKX': {}, 'HHHL / LHLL': {}, '连续 4 根同向线': {}, 'Dows 123': {},
+    'S&R(支撑阻力)': { children: {} }, Forecast: { children: {} },
+    'MAs flatten or oscillate no trade': {}, 'HTF(+1) MAs flatten or oscillate no trade': {},
+  } }
+  const cfg = expandRules(read('sample_config/5/rules.json'), halfFilled, signalTypes)
+  expect(cfg.top.tally).toContain('多')              // 唯有宽门并入才可能含方向词
+  expect(cfg.top.tally).not.toContain('NA')          // NA 永不入任何计票键
+})
+
 test('runEngine：默认三件套 → {tree, events, overall}；无 trade 命中 → overall = top.default', async () => {
   const { tree, events, overall } = await runEngine(defaultInput, read('default/rules.json'), read('default/signal-type.json'))
   expect(tree).toEqual({ macd: '多', rsi: '空', boll: '多', vol: '等待', overall: '等待' })

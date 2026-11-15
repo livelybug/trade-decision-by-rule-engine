@@ -9,13 +9,12 @@
         - { signal: 多,     operator: greaterThanInclusive, value: 2 }   # 3 个方向指标多数决
         - { signal: 等待,   operator: equal, value: 0 }                  # 任何等待（t2/t5）否决
         - { signal: 不能多, operator: equal, value: 0 }                  # S&R 否决
-        - { signal: 未就绪, operator: equal, value: 0 }                  # Forecast 否决
+        # 未就绪不再否决（#86 决策 a）：未完成的预测只降级自身展示，不阻止交易
     - signal: 空                  # 对称
       when:
         - { signal: 空,     operator: greaterThanInclusive, value: 2 }
         - { signal: 等待,   operator: equal, value: 0 }
         - { signal: 不能空, operator: equal, value: 0 }
-        - { signal: 未就绪, operator: equal, value: 0 }
 - rule: 2                        # S&R（子指标 type 4，各管一个方向）
   default: NA                    # 未触发限制 → 无限制票
   derive:
@@ -24,6 +23,6 @@
   # 双向同时触发时两条 derive 竞态（引擎要求互斥）——已知并接受：
   # 顶层双否决 → 综合 等待，仅 S&R 自身显示值不定
 - rule: 3                        # Forecast（子指标 type 6）
-  default: NA
+  default: 未就绪                 # fail-closed：未分析 = 未就绪（仅展示，不否决，#86）
   derive:
     - { signal: 未就绪, operator: greaterThanInclusive, value: 1 }   # 任一未就绪即未就绪
