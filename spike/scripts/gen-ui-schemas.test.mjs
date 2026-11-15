@@ -163,7 +163,7 @@ test('rules.json: aggregate entries and top come from the bound rules.yaml entri
       },
       {
         name: 'Forecast',
-        default: 'NA',
+        default: '未就绪',
         derive: [{ signal: '未就绪', operator: 'greaterThanInclusive', value: 1 }],
       },
     ],
@@ -176,7 +176,6 @@ test('rules.json: aggregate entries and top come from the bound rules.yaml entri
             { signal: '多', operator: 'greaterThanInclusive', value: 2 },
             { signal: '等待', operator: 'equal', value: 0 },
             { signal: '不能多', operator: 'equal', value: 0 },
-            { signal: '未就绪', operator: 'equal', value: 0 },
           ],
         },
         {
@@ -185,7 +184,6 @@ test('rules.json: aggregate entries and top come from the bound rules.yaml entri
             { signal: '空', operator: 'greaterThanInclusive', value: 2 },
             { signal: '等待', operator: 'equal', value: 0 },
             { signal: '不能空', operator: 'equal', value: 0 },
-            { signal: '未就绪', operator: 'equal', value: 0 },
           ],
         },
       ],

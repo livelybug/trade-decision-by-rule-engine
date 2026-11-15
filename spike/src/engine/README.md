@@ -240,7 +240,12 @@ transcription: `spike/src/generated/rules.json` is what `npm run
 gen:ui-schemas` (spike/) emits from `docs/FRD/sample-data/` (issue #17). It is
 referenced directly — no copy, so the artifact under test cannot drift from
 the generator output. The handwritten inputs under `sample_config/gen/` use
-the `indicator.yaml` names (same shape as `sample_config/5`). One command,
+the `indicator.yaml` names (same shape as `sample_config/5`). Since #86 the
+inputs carry no `NA` leaves — 不适用 is not a vote, the mapper drops its
+signal (node key kept, same shape as unfilled), so a wholly-不适用 group
+keeps only empty `children` and casts just its
+`default` (S&R `NA` = abstention; Forecast `未就绪` = fail-closed display, no
+longer a veto word). One command,
 reproducible as-is (from this directory, `spike/src/engine/`):
 
 ```bash
@@ -264,8 +269,8 @@ All seven scenarios (`cli.gen.test.js`, part of `npm test` from `spike/`):
 | `input-wait-veto.json` | one type-5 filter votes 等待 → veto | `等待` |
 | `input-no-long.json` | S&R derives 不能多 → 多 majority vetoed | `等待` |
 | `input-no-short.json` | S&R derives 不能空 → 空 majority vetoed | `等待` |
-| `input-not-ready.json` | Forecast derives 未就绪 → veto | `等待` |
-| `input-no-hit.json` | 1多1空1NA — no decide rule fires → `top.default` | `等待` |
+| `input-not-ready.json` | Forecast derives 未就绪 — no longer a veto (#86 decision a); the 2-多 majority stands | `多` |
+| `input-no-hit.json` | 1多1空 — no decide rule fires → `top.default` | `等待` |
 | `input-sr-double.json` | S&R double trigger (不能空 + 不能多 both fire) | `等待` |
 
 The double-trigger row is the known race `rules.yaml` already accepts: both
@@ -321,14 +326,22 @@ zero-initialized over — is computed here from the leaves' embedded `type`: a
 leaf's enumeration from `signal-type.json`, an aggregate's = the union of its
 tally sources' enumerations (a named sub-aggregate contributes its
 `derive ∪ default`, per ADR 0001), and `top` = the directs' enumerations ∪ each
-aggregate's votes. `derive`/`default`/`decide` references outside the node's
+aggregate's votes. `NA` is abstention (#86): it is stripped from `derive ∪
+default` contributions and from every enumeration union, so it never enters any
+tally key — yet an `NA` reference (derive/default/decide) is always legal,
+which is what keeps S&R's `default: NA` loadable (the code's single hardcoded
+word). `derive`/`default`/`decide` references outside the node's
 tally key throw at startup with the indicator's name — presence-independent:
 an absent sub-aggregate whose rule declares grandchildren is validated against
 their votes, and a wholly absent subtree yields an empty key, so its
 references are validated against the union of all type enumerations in
 `signal-type.json` instead (nothing unvalidated can ride `derive ∪ default`
 into a parent's tally key), while at runtime it only ever casts its
-`default`. The node table is dumped
+`default`; likewise a child whose enumeration comes out empty — key present,
+no votes, e.g. a half-filled form once the mapper empties NA/unfilled rows
+(signal key omitted, node key kept) —
+contributes that same union to its *parent's* tally key, so the first
+half-filled form expands instead of throwing at `top.decide`. The node table is dumped
 to `rules-expanded.json` so you can inspect exactly what ran (directs carry
 `signalType` + `signals`; aggregates and `top` carry their `tally` key).
 
@@ -401,7 +414,8 @@ only what cannot be inferred from the input:
 - `top.decide[]` — the final decision rules over all top-level signals
 - `top.default` — `overall` value when no decide rule matches
 - every `default` (aggregates, sub-aggregates, `top`) is **required** — the
-  code carries no enumeration literals, so there is no built-in fallback value
+  code carries no enumeration literals (its single hardcoded word is `NA`, the
+  abstention marker, #86), so there is no built-in fallback value
 - each node's tally key is derived from the leaves' `type` via
   `signal-type.json` (third CLI arg, default `default/signal-type.json` next
   to the script)
