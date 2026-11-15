@@ -247,6 +247,15 @@ reproducible as-is (from this directory, `spike/src/engine/`):
 node cli.js sample_config/gen/input-majority.json ../generated/rules.json default/signal-type.json
 ```
 
+The three CLI arguments pair three provenances: the hand-written input
+fixture, the **generated** rules original, and the hand-written
+`default/signal-type.json` — the same type-number → allowed-signal-words
+word list every other CLI test uses. Only the rules come from the generated
+set, because that is the artifact under verification; the generated
+`../generated/signal-type.json` has a different shape (per-word display
+classes for the UI, from `signal-type.yaml` + `color.yaml`), which the CLI
+does not consume.
+
 All seven scenarios (`cli.gen.test.js`, part of `npm test` from `spike/`):
 
 | input | scenario | `overall` |
