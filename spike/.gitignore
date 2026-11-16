@@ -12,8 +12,9 @@ dist
 dist-ssr
 *.local
 
-# Explicit outDir of manual gen:ui-schemas demo runs (README config sets)
+# Explicit outDir of manual gen:ui-schemas demo runs (README config/e2e sets)
 scripts/config/*/out/
+scripts/e2e/*/out/
 
 # Editor directories and files
 .vscode/*

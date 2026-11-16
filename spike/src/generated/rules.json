@@ -13,6 +13,11 @@
           "signal": "不能多",
           "operator": "equal",
           "value": 1
+        },
+        {
+          "signal": "等待",
+          "operator": "equal",
+          "value": 2
         }
       ]
     },
@@ -61,6 +66,106 @@
           },
           {
             "signal": "等待",
+            "operator": "equal",
+            "value": 0
+          },
+          {
+            "signal": "不能空",
+            "operator": "equal",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "signal": "不能多",
+        "when": [
+          {
+            "signal": "不能多",
+            "operator": "greaterThanInclusive",
+            "value": 1
+          },
+          {
+            "signal": "空",
+            "operator": "lessThan",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "signal": "不能空",
+        "when": [
+          {
+            "signal": "不能空",
+            "operator": "greaterThanInclusive",
+            "value": 1
+          },
+          {
+            "signal": "多",
+            "operator": "lessThan",
+            "value": 2
+          },
+          {
+            "signal": "不能多",
+            "operator": "equal",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "signal": "未就绪",
+        "when": [
+          {
+            "signal": "未就绪",
+            "operator": "greaterThanInclusive",
+            "value": 1
+          },
+          {
+            "signal": "多",
+            "operator": "lessThan",
+            "value": 2
+          },
+          {
+            "signal": "空",
+            "operator": "lessThan",
+            "value": 2
+          },
+          {
+            "signal": "不能多",
+            "operator": "equal",
+            "value": 0
+          },
+          {
+            "signal": "不能空",
+            "operator": "equal",
+            "value": 0
+          },
+          {
+            "signal": "临界点提醒",
+            "operator": "equal",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "signal": "临界点提醒",
+        "when": [
+          {
+            "signal": "临界点提醒",
+            "operator": "greaterThanInclusive",
+            "value": 1
+          },
+          {
+            "signal": "多",
+            "operator": "lessThan",
+            "value": 2
+          },
+          {
+            "signal": "空",
+            "operator": "lessThan",
+            "value": 2
+          },
+          {
+            "signal": "不能多",
             "operator": "equal",
             "value": 0
           },

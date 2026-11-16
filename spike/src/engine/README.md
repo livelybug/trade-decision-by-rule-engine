@@ -266,21 +266,36 @@ All seven scenarios (`cli.gen.test.js`, part of `npm test` from `spike/`):
 | input | scenario | `overall` |
 |---|---|---|
 | `input-majority.json` | 2多1空 → 多 (majority ≥2 tolerates 1 opposite vote) | `多` |
-| `input-wait-veto.json` | one type-5 filter votes 等待 → veto | `等待` |
-| `input-no-long.json` | S&R derives 不能多 → 多 majority vetoed | `等待` |
-| `input-no-short.json` | S&R derives 不能空 → 空 majority vetoed | `等待` |
-| `input-not-ready.json` | Forecast derives 未就绪 — no longer a veto (#86 decision a); the 2-多 majority stands | `多` |
-| `input-no-hit.json` | 1多1空 — no decide rule fires → `top.default` | `等待` |
-| `input-sr-double.json` | S&R double trigger (不能空 + 不能多 both fire) | `等待` |
+| `input-wait-veto.json` | type-5 filter votes 等待, S&R's children both 等待 (unanimous derive) → veto | `等待` |
+| `input-no-long.json` | S&R derives 不能多 → the veto surfaces as the conclusion (#85) | `不能多` |
+| `input-no-short.json` | S&R derives 不能空 → the veto surfaces (#85) | `不能空` |
+| `input-not-ready.json` | 1多1空, no veto, Forecast 未就绪 → 未就绪 surfaces (#85) | `未就绪` |
+| `input-no-hit.json` | no direction, no veto → the 连续 4 根同向线 alert surfaces as an informational conclusion | `临界点提醒` |
+| `input-sr-double.json` | S&R double trigger — `overall` follows the race value | `不能空\|不能多` |
 
 The double-trigger row is the known race `rules.yaml` already accepts: both
 derive rules fire and race writing the same fact, so S&R's own displayed value
-is indeterminate (`不能空` or `不能多`). It still casts exactly **one** vote,
-vetoing only its own direction — which is why this input keeps the direction
-votes balanced (1多1空): `overall` is `等待` whichever way the race lands. With
-a direction majority present, `overall` would follow the race winner instead —
-an ordering json-rules-engine does not contractually guarantee. The test
-asserts the two-value set plus `overall`, never the individual race outcome.
+is indeterminate (`不能空` or `不能多`). It still casts exactly **one** vote.
+Under #85 that vote is decisive either way: the direction votes are balanced
+(1多1空), no direction branch fires, and whichever veto value lands becomes
+`overall` through the new veto branch (observed `不能多` on current runs) —
+`overall` equals S&R's race value instead of falling back to `等待`. Which of
+the two lands is an ordering json-rules-engine does not contractually
+guarantee. The test asserts the two-value set plus `overall` = the race value,
+never the individual race outcome.
+
+#85 also reshaped the generator and these inputs (signed off 2026-11-16,
+deviations D1/D2): the generator now enforces fail-closed rule coverage —
+every aggregate's producible set (derive signals + default) covers its
+subtree's recursive leaf-type union, NA exempt, and the same holds at top —
+and the live top gained the veto/alert-as-conclusion branches in the table
+above (`等待` stays the fail-closed default). `input-wait-veto.json` now fills
+both S&R children with 等待 so the unanimous derive fires and S&R itself shows
+等待; `input-not-ready.json` drops to 1多1空 with Forecast's 未就绪 child
+filled, keeping 连续 4 根同向线 as an unfilled `{}` row (the #86 mapper's
+unfilled shape — zero votes, its empty enumeration pulls the whole word
+universe into top's tally key) so the 临界点提醒-guarded branches still load
+while the alert itself casts no vote.
 
 ## Fixture → test index
 
@@ -299,6 +314,12 @@ Every JSON file under this directory (recursively) is regression-covered by
 
 `rules-expanded.json` is not a fixture — it is the untracked, gitignored debug
 dump rewritten on every CLI run (see How it works).
+
+### Run Test
+```bash
+npx vitest run src/engine/cli.gen.test.js          # seven generated-rules scenarios (R4)
+npx vitest run src/engine                         # whole engine dir
+```
 
 ## How it works
 

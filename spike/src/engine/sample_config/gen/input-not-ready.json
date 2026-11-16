@@ -1,9 +1,8 @@
 {
   "signals": {
     "EMA89 + DKX": { "signal": "多", "type": 2 },
-    "HHHL / LHLL": { "signal": "多", "type": 2 },
-    "连续 4 根同向线": { "signal": "临界点提醒", "type": 3 },
-    "Dows 123": { "signal": "空", "type": 2 },
+    "HHHL / LHLL": { "signal": "空", "type": 2 },
+    "连续 4 根同向线": {},
     "S&R(支撑阻力)": { "children": {
     } },
     "Forecast": { "children": {

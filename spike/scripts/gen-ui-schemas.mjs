@@ -2,7 +2,9 @@
 // docs/FRD/sample-data/{indicator,signal-type}.yaml (issue #2), the
 // engine-executable rules.json from rules.yaml bound via `rule: N` (issue
 // #17), and signal-type.json mapping every word to its display class from
-// color.yaml (issue #39). Run via `npm run gen:ui-schemas` (spike/) or
+// color.yaml (issue #39). Fail-closed rule coverage check (issue #85): every
+// word of the leaf types beneath a rule must be producible by it (NA exempt,
+// #86). Run via `npm run gen:ui-schemas` (spike/) or
 // `node spike/scripts/gen-ui-schemas.mjs [sourceDir] [outDir]` (repo root).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -278,6 +280,45 @@ function checkSignalIn(signal, allowed, where) {
     throw new Error(`signal ${signal} in ${where} is not in the allowed set ${[...allowed].join(', ')}`)
   }
 }
+
+// Coverage (#85): an aggregate is a word boundary — only what its rule can
+// produce crosses it into any parent's tally (the engine counts producible
+// sets, not leaf unions). Every word of the leaf types beneath a rule must
+// therefore be producible (derive signals + default; decide signals +
+// default at top), or it is silently swallowed and no ancestor can count it.
+// NA is exempt: 不适用 is not a vote, NA-valued leaves will leave the facts
+// tree (#86), so no node needs to produce it.
+const NOT_A_VOTE = 'NA'
+
+function checkCoverage(rows, rulesByNumber, signalsByType) {
+  const missingWords = (required, producible) =>
+    [...required].filter((word) => word !== NOT_A_VOTE && !producible.has(word))
+  const checkRule = (row) => {
+    if (!row.children) return
+    const entry = rulesByNumber.get(row.rule)
+    const missing = missingWords(
+      leafTypeUnion(row.children, signalsByType),
+      new Set([entry.default, ...entry.derive.map((c) => c.signal)])
+    )
+    if (missing.length > 0) {
+      throw new Error(
+        `rule ${row.rule} (indicator "${row.name}") cannot produce ${missing.join(', ')} (derive + default must cover every leaf word beneath)`
+      )
+    }
+    for (const child of row.children) checkRule(child)
+  }
+  for (const row of rows) checkRule(row)
+  const top = rulesByNumber.get(1)
+  const missing = missingWords(
+    leafTypeUnion(rows, signalsByType),
+    new Set([top.default, ...top.decide.map((b) => b.signal)])
+  )
+  if (missing.length > 0) {
+    throw new Error(
+      `rule 1 (top) cannot produce ${missing.join(', ')} (decide + default must cover every leaf word in the tree)`
+    )
+  }
+}
 // The last indicator.yaml entry must be exactly `rule: 1` — the top binding
 // (顶层综合固定绑定为 1 号). It is not a form row: it takes no id and never
 // enters the RJSF artifacts.
@@ -353,6 +394,12 @@ export function buildArtifacts(indicators, signalTypes, rules, colors) {
   const rulesByNumber = new Map(rules.map((entry) => [entry.rule, entry]))
   const top = topEntry(rows, rulesByNumber, signalsByType)
   const idRows = withIds(rows)
+  // Assemble aggregates before the coverage check so the allowed-set errors
+  // of ruleEntry stay primary over the coverage errors (#85).
+  const aggregates = rows
+    .filter((row) => row.children)
+    .map((row) => ruleEntry(row, rulesByNumber, signalsByType))
+  checkCoverage(rows, rulesByNumber, signalsByType)
   return {
     schema: {
       type: 'object',
@@ -372,9 +419,7 @@ export function buildArtifacts(indicators, signalTypes, rules, colors) {
     },
     formData: { indicators: idRows.map(indicatorFormData) },
     rules: {
-      indicators: rows
-        .filter((row) => row.children)
-        .map((row) => ruleEntry(row, rulesByNumber, signalsByType)),
+      indicators: aggregates,
       top,
     },
     // signal-type.json (issue #39): order-preserving over signal-type.yaml

@@ -148,7 +148,9 @@ test('deterministic: two runs produce identical output', () => {
 
 // Issue #17: rules.json — aggregates and top assembled from rules.yaml entries
 // bound via indicator.yaml `rule: N`. Expected value transcribed from
-// rules.yaml (single source of truth): no signalKinds, no priority.
+// rules.yaml (single source of truth): no signalKinds, no priority. #85:
+// rule 2 gains the unanimous 等待 derive; top gains the 不能多/不能空/
+// 未就绪/临界点提醒 branches — every rule now covers its leaf words.
 test('rules.json: aggregate entries and top come from the bound rules.yaml entries', () => {
   const { rules: out } = buildArtifacts(indicators, signalTypes, rules, colors)
   expect(out).toEqual({
@@ -159,6 +161,7 @@ test('rules.json: aggregate entries and top come from the bound rules.yaml entri
         derive: [
           { signal: '不能空', operator: 'equal', value: 1 },
           { signal: '不能多', operator: 'equal', value: 1 },
+          { signal: '等待', operator: 'equal', value: 2 },
         ],
       },
       {
@@ -183,6 +186,42 @@ test('rules.json: aggregate entries and top come from the bound rules.yaml entri
           when: [
             { signal: '空', operator: 'greaterThanInclusive', value: 2 },
             { signal: '等待', operator: 'equal', value: 0 },
+            { signal: '不能空', operator: 'equal', value: 0 },
+          ],
+        },
+        {
+          signal: '不能多',
+          when: [
+            { signal: '不能多', operator: 'greaterThanInclusive', value: 1 },
+            { signal: '空', operator: 'lessThan', value: 2 },
+          ],
+        },
+        {
+          signal: '不能空',
+          when: [
+            { signal: '不能空', operator: 'greaterThanInclusive', value: 1 },
+            { signal: '多', operator: 'lessThan', value: 2 },
+            { signal: '不能多', operator: 'equal', value: 0 },
+          ],
+        },
+        {
+          signal: '未就绪',
+          when: [
+            { signal: '未就绪', operator: 'greaterThanInclusive', value: 1 },
+            { signal: '多', operator: 'lessThan', value: 2 },
+            { signal: '空', operator: 'lessThan', value: 2 },
+            { signal: '不能多', operator: 'equal', value: 0 },
+            { signal: '不能空', operator: 'equal', value: 0 },
+            { signal: '临界点提醒', operator: 'equal', value: 0 },
+          ],
+        },
+        {
+          signal: '临界点提醒',
+          when: [
+            { signal: '临界点提醒', operator: 'greaterThanInclusive', value: 1 },
+            { signal: '多', operator: 'lessThan', value: 2 },
+            { signal: '空', operator: 'lessThan', value: 2 },
+            { signal: '不能多', operator: 'equal', value: 0 },
             { signal: '不能空', operator: 'equal', value: 0 },
           ],
         },
@@ -236,17 +275,26 @@ const colorsB = [
   { class: 'short', words: ['空'] },
   { class: 'neutral', words: ['NA', '临界点提醒'] },
 ]
-// topAllowed(B) = t2 ∪ (leaves under 形态组合: t1 ∅, t4) = {临界点提醒, NA}
+// topAllowed(B) = t2 ∪ t1(多,空,NA) ∪ t4 = {临界点提醒, 多, 空, NA}; both
+// rules produce every non-NA word beneath them (#85 coverage).
 const rulesB = [
   {
     rule: 1,
     default: 'NA',
-    decide: [{ signal: '临界点提醒', when: [{ signal: '临界点提醒', operator: 'greaterThanInclusive', value: 1 }] }],
+    decide: [
+      { signal: '临界点提醒', when: [{ signal: '临界点提醒', operator: 'greaterThanInclusive', value: 1 }] },
+      { signal: '多', when: [{ signal: '多', operator: 'greaterThanInclusive', value: 1 }] },
+      { signal: '空', when: [{ signal: '空', operator: 'greaterThanInclusive', value: 1 }] },
+    ],
   },
   {
     rule: 2,
     default: 'NA',
-    derive: [{ signal: 'NA', operator: 'equal', value: 1 }],
+    derive: [
+      { signal: 'NA', operator: 'equal', value: 1 },
+      { signal: '多', operator: 'greaterThanInclusive', value: 1 },
+      { signal: '空', operator: 'greaterThanInclusive', value: 1 },
+    ],
   },
 ]
 
@@ -335,12 +383,19 @@ const nestedIndicators = [
   },
   { rule: 1 },
 ]
-// 波段's allowed set = t2 ∪ t4 (recursive leaf-type union through 形态).
+// 波段's allowed set = t2 ∪ t4 (recursive leaf-type union through 形态);
+// every rule produces all non-NA words beneath it (#85 coverage), e.g. 形态
+// derives 等待 equal 2 — unanimous across its two t4 children.
 const nestedRules = [
   {
     rule: 1,
     default: '等待',
-    decide: [{ signal: '多', when: [{ signal: '多', operator: 'greaterThanInclusive', value: 2 }] }],
+    decide: [
+      { signal: '多', when: [{ signal: '多', operator: 'greaterThanInclusive', value: 2 }] },
+      { signal: '空', when: [{ signal: '空', operator: 'greaterThanInclusive', value: 2 }] },
+      { signal: '不能多', when: [{ signal: '不能多', operator: 'greaterThanInclusive', value: 1 }] },
+      { signal: '不能空', when: [{ signal: '不能空', operator: 'greaterThanInclusive', value: 1 }] },
+    ],
   },
   {
     rule: 2,
@@ -348,31 +403,51 @@ const nestedRules = [
     derive: [
       { signal: '等待', operator: 'equal', value: 0 },
       { signal: '多', operator: 'greaterThanInclusive', value: 2 },
+      { signal: '空', operator: 'greaterThanInclusive', value: 2 },
+      { signal: '不能多', operator: 'greaterThanInclusive', value: 1 },
+      { signal: '不能空', operator: 'greaterThanInclusive', value: 1 },
     ],
   },
   {
     rule: 3,
     default: 'NA',
-    derive: [{ signal: '不能多', operator: 'equal', value: 1 }],
+    derive: [
+      { signal: '不能多', operator: 'equal', value: 1 },
+      { signal: '不能空', operator: 'equal', value: 1 },
+      { signal: '等待', operator: 'equal', value: 2 },
+    ],
   },
 ]
+
+const clone = (x) => structuredClone(x)
 
 test('nested: sub-aggregates are emitted under the parent entry', () => {
   const { rules: out } = buildArtifacts(nestedIndicators, signalTypes, nestedRules, colors)
   expect(out.indicators).toHaveLength(1)
   expect(out.indicators[0].name).toBe('波段')
   expect(out.indicators[0].indicators).toEqual([
-    { name: '形态', default: 'NA', derive: [{ signal: '不能多', operator: 'equal', value: 1 }] },
+    {
+      name: '形态',
+      default: 'NA',
+      derive: [
+        { signal: '不能多', operator: 'equal', value: 1 },
+        { signal: '不能空', operator: 'equal', value: 1 },
+        { signal: '等待', operator: 'equal', value: 2 },
+      ],
+    },
   ])
 })
 
-test('nested: a parent rule may reference a signal of a descendant leaf type the sub-rule never produces', () => {
-  // 等待 ∈ t4 (形态's children) ⇒ valid for 波段, though 形态's rule only
-  // ever produces 不能多 / NA — allowed sets are the recursive leaf-type union.
-  expect(() => buildArtifacts(nestedIndicators, signalTypes, nestedRules, colors)).not.toThrow()
+// #85 deletes the old loose reading this test used to assert: 波段 may still
+// reference 等待 (it is in its subtree leaf-type union), but if 形态's rule
+// never produces it, 头肩/双顶's 等待 votes are swallowed at the boundary.
+test('nested: coverage rejects a sub-aggregate that swallows a descendant leaf word', () => {
+  const bad = clone(nestedRules)
+  bad[2].derive = bad[2].derive.filter((c) => c.signal !== '等待') // 形态 loses 等待
+  expect(() => buildArtifacts(nestedIndicators, signalTypes, bad, colors)).toThrow(
+    'rule 3 (indicator "形态") cannot produce 等待'
+  )
 })
-
-const clone = (x) => structuredClone(x)
 
 test('nested: a signal outside the subtree leaf types fails', () => {
   const bad = clone(nestedRules)
@@ -627,5 +702,142 @@ test('color.yaml: duplicate class fails', () => {
   bad.push({ class: 'long', words: [] })
   expect(() => buildArtifacts(indicators, signalTypes, rules, bad)).toThrow(
     'duplicate color class long'
+  )
+})
+
+// ── Issue #85: fail-closed rule coverage — an aggregate is a word boundary,
+// only its rule's output (derive signals + default; decide signals + default
+// at top) crosses it into any parent's tally. Every word of the leaf types
+// beneath a rule must be producible or it is silently swallowed and no
+// ancestor can count it. NA is exempt: 不适用 is not a vote (#86). ──
+
+// 形态 (rule 3) sits over t3 ∪ t4; 波段 (rule 2) and top over the whole
+// tree. Every rule produces its full required set: the fixture is complete.
+const coverageIndicators = [
+  { name: '趋势', type: 2 },
+  {
+    name: '波段',
+    type: 1,
+    rule: 2,
+    children: [
+      { name: '动能', type: 2 },
+      {
+        name: '形态',
+        type: 1,
+        rule: 3,
+        children: [
+          { name: '头肩', type: 3 },
+          { name: '双顶', type: 4 },
+        ],
+      },
+    ],
+  },
+  { rule: 1 },
+]
+const coverageTypes = [
+  { type: 1, signals: [] },
+  { type: 2, signals: ['多', '空', 'NA'] },
+  { type: 3, signals: ['临界点提醒', 'NA'] },
+  { type: 4, signals: ['不能空', '等待', 'NA'] },
+]
+// color.yaml stand-in covering exactly the fixture's word universe (#39).
+const coverageColors = [
+  { class: 'long', words: ['多', '不能空'] },
+  { class: 'short', words: ['空'] },
+  { class: 'neutral', words: ['NA', '临界点提醒'] },
+  { class: 'not-ready', words: ['等待'] },
+]
+const coverageRules = [
+  {
+    rule: 1,
+    default: '等待',
+    decide: [
+      { signal: '多', when: [{ signal: '多', operator: 'greaterThanInclusive', value: 2 }] },
+      { signal: '空', when: [{ signal: '空', operator: 'greaterThanInclusive', value: 2 }] },
+      {
+        signal: '临界点提醒',
+        when: [{ signal: '临界点提醒', operator: 'greaterThanInclusive', value: 1 }],
+      },
+      { signal: '不能空', when: [{ signal: '不能空', operator: 'greaterThanInclusive', value: 1 }] },
+    ],
+  },
+  {
+    rule: 2,
+    default: '等待',
+    derive: [
+      { signal: '多', operator: 'greaterThanInclusive', value: 2 },
+      { signal: '空', operator: 'greaterThanInclusive', value: 2 },
+      { signal: '临界点提醒', operator: 'greaterThanInclusive', value: 1 },
+      { signal: '不能空', operator: 'equal', value: 1 },
+    ],
+  },
+  {
+    rule: 3,
+    default: 'NA',
+    derive: [
+      { signal: '临界点提醒', operator: 'greaterThanInclusive', value: 1 },
+      { signal: '不能空', operator: 'equal', value: 1 },
+      { signal: '等待', operator: 'greaterThanInclusive', value: 1 },
+    ],
+  },
+]
+
+test('coverage: aggregate missing a leaf word fails naming rule, indicator, and word', () => {
+  const bad = clone(coverageRules)
+  bad[2].derive = bad[2].derive.filter((c) => c.signal !== '不能空') // 形态 loses 不能空
+  expect(() => buildArtifacts(coverageIndicators, coverageTypes, bad, coverageColors)).toThrow(
+    'rule 3 (indicator "形态") cannot produce 不能空'
+  )
+})
+
+test('coverage: top missing a word fails naming rule 1 (top)', () => {
+  const bad = clone(coverageRules)
+  bad[0].decide = bad[0].decide.filter((b) => b.signal !== '临界点提醒')
+  expect(() => buildArtifacts(coverageIndicators, coverageTypes, bad, coverageColors)).toThrow(
+    'rule 1 (top) cannot produce 临界点提醒'
+  )
+})
+
+test('coverage: the complete fixture builds without throw', () => {
+  expect(() =>
+    buildArtifacts(coverageIndicators, coverageTypes, coverageRules, coverageColors)
+  ).not.toThrow()
+})
+
+test('coverage: NA is exempt at aggregates and top', () => {
+  // t7 = ['多', 'NA']: required minus NA is just {多}, producible everywhere
+  // without a single NA-producing derive/branch (defaults are 多).
+  const indicators = [
+    { name: '聚合', type: 1, rule: 2, children: [{ name: '叶甲', type: 7 }] },
+    { rule: 1 },
+  ]
+  const types = [
+    { type: 1, signals: [] },
+    { type: 7, signals: ['多', 'NA'] },
+  ]
+  const colors = [
+    { class: 'long', words: ['多'] },
+    { class: 'neutral', words: ['NA'] },
+  ]
+  const rules = [
+    {
+      rule: 1,
+      default: '多',
+      decide: [{ signal: '多', when: [{ signal: '多', operator: 'greaterThanInclusive', value: 1 }] }],
+    },
+    { rule: 2, default: '多', derive: [{ signal: '多', operator: 'greaterThanInclusive', value: 1 }] },
+  ]
+  expect(() => buildArtifacts(indicators, types, rules, colors)).not.toThrow()
+})
+
+test('coverage: allowed-set errors stay primary over coverage errors', () => {
+  // Both faults at once — a derive word outside the subtree leaf types and a
+  // top coverage hole: the allowed-set message wins because aggregates are
+  // assembled (ruleEntry) before checkCoverage runs.
+  const bad = clone(coverageRules)
+  bad[2].derive[1].signal = '未就绪' // not in 形态's subtree leaf types
+  bad[0].decide = bad[0].decide.filter((b) => b.signal !== '临界点提醒')
+  expect(() => buildArtifacts(coverageIndicators, coverageTypes, bad, coverageColors)).toThrow(
+    'is not in the allowed set'
   )
 })

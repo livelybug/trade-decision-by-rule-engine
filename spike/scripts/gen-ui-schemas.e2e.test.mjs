@@ -12,6 +12,9 @@ import { load } from 'js-yaml'
 const script = fileURLToPath(new URL('./gen-ui-schemas.mjs', import.meta.url))
 const fixture = (name) => fileURLToPath(new URL(`./e2e/${name}`, import.meta.url))
 
+// #85: besides the 多/空 direction branches, top decides 不能多/不能空
+// (vetoes promoted when no direction formed) and 未就绪 — every leaf word
+// in the tree must be producible (decide + default), NA exempt.
 const TOP_DECIDE = [
   {
     signal: '多',
@@ -29,6 +32,29 @@ const TOP_DECIDE = [
       { signal: '等待', operator: 'equal', value: 0 },
       { signal: '不能空', operator: 'equal', value: 0 },
       { signal: '未就绪', operator: 'equal', value: 0 },
+    ],
+  },
+  {
+    signal: '不能多',
+    when: [
+      { signal: '不能多', operator: 'greaterThanInclusive', value: 1 },
+      { signal: '空', operator: 'lessThan', value: 2 },
+    ],
+  },
+  {
+    signal: '不能空',
+    when: [
+      { signal: '不能空', operator: 'greaterThanInclusive', value: 1 },
+      { signal: '多', operator: 'lessThan', value: 2 },
+      { signal: '不能多', operator: 'equal', value: 0 },
+    ],
+  },
+  {
+    signal: '未就绪',
+    when: [
+      { signal: '未就绪', operator: 'greaterThanInclusive', value: 1 },
+      { signal: '不能多', operator: 'equal', value: 0 },
+      { signal: '不能空', operator: 'equal', value: 0 },
     ],
   },
 ]
@@ -61,14 +87,17 @@ test('e2e 3-level: script emits all five artifacts, rules.json nests one level d
               name: '形态',
               default: 'NA',
               derive: [
-                { signal: '不能多', operator: 'equal', value: 1 },
-                { signal: '不能空', operator: 'equal', value: 1 },
+                { signal: '不能多', operator: 'equal', value: 2 },
+                { signal: '不能空', operator: 'equal', value: 2 },
+                { signal: '等待', operator: 'equal', value: 2 },
               ],
             },
           ],
           derive: [
             { signal: '多', operator: 'greaterThanInclusive', value: 2 },
             { signal: '空', operator: 'greaterThanInclusive', value: 2 },
+            { signal: '不能多', operator: 'greaterThanInclusive', value: 1 },
+            { signal: '不能空', operator: 'greaterThanInclusive', value: 1 },
           ],
         },
         {
@@ -154,18 +183,25 @@ test('e2e 4-level: rules.json nests two levels deep', () => {
                 {
                   name: '中继',
                   default: 'NA',
-                  derive: [{ signal: '不能多', operator: 'equal', value: 1 }],
+                  derive: [
+                    { signal: '不能多', operator: 'equal', value: 1 },
+                    { signal: '不能空', operator: 'greaterThanInclusive', value: 1 },
+                    { signal: '等待', operator: 'equal', value: 2 },
+                  ],
                 },
               ],
               derive: [
                 { signal: '等待', operator: 'equal', value: 1 },
                 { signal: '不能多', operator: 'equal', value: 1 },
+                { signal: '不能空', operator: 'greaterThanInclusive', value: 1 },
               ],
             },
           ],
           derive: [
             { signal: '多', operator: 'greaterThanInclusive', value: 2 },
             { signal: '空', operator: 'greaterThanInclusive', value: 2 },
+            { signal: '不能多', operator: 'greaterThanInclusive', value: 1 },
+            { signal: '不能空', operator: 'greaterThanInclusive', value: 1 },
           ],
         },
         {
