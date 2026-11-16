@@ -315,6 +315,12 @@ Every JSON file under this directory (recursively) is regression-covered by
 `rules-expanded.json` is not a fixture — it is the untracked, gitignored debug
 dump rewritten on every CLI run (see How it works).
 
+### Run Test
+```bash
+npx vitest run src/engine/cli.gen.test.js          # seven generated-rules scenarios (R4)
+npx vitest run src/engine                         # whole engine dir
+```
+
 ## How it works
 
 `src/engine/index.js` is generic machinery — every strategy decision lives in `default/rules.json`.

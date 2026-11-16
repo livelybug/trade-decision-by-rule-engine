@@ -131,11 +131,13 @@ npm run gen:ui-schemas                                    # live（docs/FRD/samp
 ```bash
 cd spike
 npm test                                              # 全部测试（vitest run）
-npx vitest run scripts/gen-ui-schemas.test.mjs        # 仅生成器单测（含 #85 coverage 块）
-npx vitest run scripts/gen-ui-schemas.e2e.test.mjs    # 端到端
-npx vitest run scripts/gen-coverage.test.mjs          # 覆盖回归网 + 3-sub 引擎 CLI 验收（#85）
+npx vitest run scripts/gen-ui-schemas.test.mjs     # generator unit tests + #85 checker block (R1)
+npx vitest run scripts/gen-ui-schemas.e2e.test.mjs # e2e fixture deep-equals (3/4-level)
+npx vitest run scripts/config.test.mjs             # three config sets generate green (R2)
+npx vitest run scripts/gen-coverage.test.mjs       # regression net + 3-sub CLI acceptance (R3/R5)
 npx vitest                                            # watch 模式，随改随跑
 npm run lint                                          # oxlint
+npx vitest run <file> -t "R5"                     # single test by name (e.g. the acceptance test)
 ```
 
 - **端到端**（`scripts/gen-ui-schemas.e2e.test.mjs`）：以子进程跑真实生成脚本（`[sourceDir] [outDir]` 参数），消费 `scripts/e2e/3-level`、`scripts/e2e/4-level` 两组嵌套 fixture，断言五份产物与重复生成幂等；产物写入临时目录，测试结束自动清理
