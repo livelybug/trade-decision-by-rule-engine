@@ -40,8 +40,8 @@
 - rule: 3                        # 形态：头肩/双顶（t4）
   default: NA
   derive:
-    - { signal: 不能多, operator: equal, value: 1 }
-    - { signal: 不能空, operator: equal, value: 1 }
+    - { signal: 不能多, operator: equal, value: 2 }
+    - { signal: 不能空, operator: equal, value: 2 }
     - { signal: 等待,   operator: equal, value: 2 }   # 全体一致 derive（#85）：头肩/双顶都 等待
   # 头肩/双顶双向同触发时两条 equal 1 derive 竞态——与 live S&R 同构的既有已接受竞态
   #（预先存在，非 #85 引入；#85 仅新增 等待 全体一致 derive）
