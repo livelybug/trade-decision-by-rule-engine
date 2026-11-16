@@ -12,12 +12,19 @@
       when:
         - { signal: 空,   operator: greaterThanInclusive, value: 2 }
         - { signal: 等待, operator: equal, value: 0 }
+    - signal: 临界点提醒          # 提示升为结论：未成方向时呈现（#85）
+      when:
+        - { signal: 临界点提醒, operator: greaterThanInclusive, value: 1 }
+        - { signal: 多,       operator: lessThan, value: 2 }
+        - { signal: 空,       operator: lessThan, value: 2 }
 - rule: 2                        # 波段：动能(t2) + 形态的一张派生票
-  default: 等待                  # 等待 ∈ t5 —— 递归叶子并集，与形态规则自身产出无关
+  default: 等待                  # fail-closed：无 derive 命中 → 等待；临界点提醒 由本规则 derive 产出（#85）
   derive:
     - { signal: 多, operator: greaterThanInclusive, value: 2 }
     - { signal: 空, operator: greaterThanInclusive, value: 2 }
+    - { signal: 临界点提醒, operator: greaterThanInclusive, value: 1 }   # 临界位提醒升为票（#85）：形态产出直通
 - rule: 3                        # 形态：临界位(t3) + 过滤(t5)
   default: NA
   derive:
     - { signal: 临界点提醒, operator: greaterThanInclusive, value: 1 }   # 任一临界位触发即提醒
+    - { signal: 等待,     operator: equal, value: 2 }                    # 全体一致 derive（#85）：两个子指标都 等待

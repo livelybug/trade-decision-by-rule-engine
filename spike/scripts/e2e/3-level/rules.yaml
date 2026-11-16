@@ -16,16 +16,35 @@
         - { signal: 等待,   operator: equal, value: 0 }
         - { signal: 不能空, operator: equal, value: 0 }
         - { signal: 未就绪, operator: equal, value: 0 }
+    - signal: 不能多              # 否决在未成方向时升为结论（#85）
+      when:
+        - { signal: 不能多, operator: greaterThanInclusive, value: 1 }
+        - { signal: 空,     operator: lessThan, value: 2 }
+    - signal: 不能空              # 对称（#85）
+      when:
+        - { signal: 不能空, operator: greaterThanInclusive, value: 1 }
+        - { signal: 多,     operator: lessThan, value: 2 }
+        - { signal: 不能多, operator: equal, value: 0 }
+    - signal: 未就绪              # 未成方向且无否决时升为结论（#85）
+      when:
+        - { signal: 未就绪, operator: greaterThanInclusive, value: 1 }
+        - { signal: 不能多, operator: equal, value: 0 }
+        - { signal: 不能空, operator: equal, value: 0 }
 - rule: 2                        # 波段：动能(t2) + 形态的一张派生票
-  default: 等待                  # 等待 ∈ t4 —— 递归叶子并集，与形态规则自身产出无关
+  default: 等待                  # fail-closed：无 derive 命中 → 等待；否决词由本规则 derive 产出（#85）
   derive:
     - { signal: 多, operator: greaterThanInclusive, value: 2 }
     - { signal: 空, operator: greaterThanInclusive, value: 2 }
+    - { signal: 不能多, operator: greaterThanInclusive, value: 1 }   # 形态否决直通为票（#85）
+    - { signal: 不能空, operator: greaterThanInclusive, value: 1 }   # 同上（#85）
 - rule: 3                        # 形态：头肩/双顶（t4）
   default: NA
   derive:
     - { signal: 不能多, operator: equal, value: 1 }
     - { signal: 不能空, operator: equal, value: 1 }
+    - { signal: 等待,   operator: equal, value: 2 }   # 全体一致 derive（#85）：头肩/双顶都 等待
+  # 头肩/双顶双向同触发时两条 equal 1 derive 竞态——与 live S&R 同构的既有已接受竞态
+  #（预先存在，非 #85 引入；#85 仅新增 等待 全体一致 derive）
 - rule: 4                        # 预测：目标位/止损（t6）
   default: NA
   derive:

@@ -14,7 +14,11 @@
         - { signal: 空,         operator: greaterThanInclusive, value: 1 }
         - { signal: 等待,       operator: equal, value: 0 }
         - { signal: 临界点提醒, operator: equal, value: 0 }
+    - signal: 临界点提醒          # 提示升为结论：未成方向时呈现（#85）
+      when:
+        - { signal: 临界点提醒, operator: greaterThanInclusive, value: 1 }
 - rule: 2                        # 位置：支撑阻力(t5) + 临界位(t3)
   default: NA
   derive:
     - { signal: 临界点提醒, operator: greaterThanInclusive, value: 1 }   # 任一临界位触发即提醒
+    - { signal: 等待,     operator: equal, value: 2 }                    # 全体一致 derive（#85）：两个子指标都 等待

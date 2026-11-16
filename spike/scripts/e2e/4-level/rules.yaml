@@ -1,7 +1,7 @@
 # 允许集 = 叶子类型递归并集：rule 1 = t2 ∪ t5 ∪ t4 ∪ t6；rule 2（波段）
 # = t2 ∪ t5 ∪ t4；rule 3（形态）= t5 ∪ t4；rule 4（中继）= t5 ∪ t4；rule 5 = t6。
-# rule 3 引用 等待：∈ t5（旗形），尽管 中继 的规则只产出 不能多/NA ——
-# 递归叶子并集语义（ADR 0001）。
+# 等待/不能空 由 中继 自身 derive 产出（#85），rule 3 引用不再依赖
+# 递归叶子并集语义。
 - rule: 1                        # 顶层综合
   default: 等待
   decide:
@@ -17,20 +17,39 @@
         - { signal: 等待,   operator: equal, value: 0 }
         - { signal: 不能空, operator: equal, value: 0 }
         - { signal: 未就绪, operator: equal, value: 0 }
+    - signal: 不能多              # 否决在未成方向时升为结论（#85）
+      when:
+        - { signal: 不能多, operator: greaterThanInclusive, value: 1 }
+        - { signal: 空,     operator: lessThan, value: 2 }
+    - signal: 不能空              # 对称（#85）
+      when:
+        - { signal: 不能空, operator: greaterThanInclusive, value: 1 }
+        - { signal: 多,     operator: lessThan, value: 2 }
+        - { signal: 不能多, operator: equal, value: 0 }
+    - signal: 未就绪              # 未成方向且无否决时升为结论（#85）
+      when:
+        - { signal: 未就绪, operator: greaterThanInclusive, value: 1 }
+        - { signal: 不能多, operator: equal, value: 0 }
+        - { signal: 不能空, operator: equal, value: 0 }
 - rule: 2                        # 波段：动能(t2) + 形态的一张派生票
   default: 等待
   derive:
     - { signal: 多, operator: greaterThanInclusive, value: 2 }
     - { signal: 空, operator: greaterThanInclusive, value: 2 }
+    - { signal: 不能多, operator: greaterThanInclusive, value: 1 }   # 形态否决直通为票（#85）
+    - { signal: 不能空, operator: greaterThanInclusive, value: 1 }   # 同上（#85）
 - rule: 3                        # 形态：中继的一张派生票（t5 ∪ t4）
   default: NA
   derive:
     - { signal: 等待,   operator: equal, value: 1 }
     - { signal: 不能多, operator: equal, value: 1 }
+    - { signal: 不能空, operator: greaterThanInclusive, value: 1 }   # 中继否决直通（#85）
 - rule: 4                        # 中继：旗形(t5)/三角(t4)
   default: NA
   derive:
     - { signal: 不能多, operator: equal, value: 1 }
+    - { signal: 不能空, operator: greaterThanInclusive, value: 1 }   # 三角否决直通（#85）
+    - { signal: 等待,   operator: equal, value: 2 }                 # 全体一致 derive（#85）：旗形/三角都 等待
 - rule: 5                        # 预测：目标位/止损（t6）
   default: NA
   derive:
