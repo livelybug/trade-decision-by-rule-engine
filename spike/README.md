@@ -103,13 +103,37 @@ cd spike && npm run gen:ui-schemas -- scripts/config/1-flat scripts/config/1-fla
 
 集 3 无备份，只跑 gen:ui-schemas 同样完全离线；若对它跑 gen:colors 会触发全量重问（需 LLM_API_KEY，且会改写 color.yaml 并生成未跟踪的 color.backup.json —— 还原：`git checkout -- spike/scripts/config/3-sub-aggregates/ && rm -f spike/scripts/config/3-sub-aggregates/color.backup.json`）。
 
+### 覆盖检查单独跑（#85，fail-closed）
+
+每次生成都内嵌覆盖检查 `checkCoverage`（`scripts/gen-ui-schemas.mjs`，产物装配之后执行，原有 allowed-set 报错保持优先）：每个聚合的可产出集（derive 信号 + default）必须 ⊇ 其子树叶类型递归并集，顶层（rule 1）的 decide 分支信号 + default 必须 ⊇ 全树叶并集；NA 例外（不适用不是票，#86）。任一缺失词即整次生成失败（退出码 1），报错点名规则与词，两种形态：
+
+```
+Error: rule 2 (indicator "波段") cannot produce 不能空 (derive + default must cover every leaf word beneath)
+Error: rule 1 (top) cannot produce 临界点提醒 (decide + default must cover every leaf word in the tree)
+```
+
+对 spike/scripts 下的配置集单独跑检查 = 同一入口带显式 outDir（各集内 `out/` 已 gitignore，重复演示无需还原）：
+
+```bash
+cd spike
+npm run gen:ui-schemas -- scripts/config/1-flat            scripts/config/1-flat/out
+npm run gen:ui-schemas -- scripts/config/2-nested          scripts/config/2-nested/out
+npm run gen:ui-schemas -- scripts/config/3-sub-aggregates  scripts/config/3-sub-aggregates/out
+npm run gen:ui-schemas -- scripts/e2e/3-level              scripts/e2e/3-level/out
+npm run gen:ui-schemas -- scripts/e2e/4-level              scripts/e2e/4-level/out
+npm run gen:ui-schemas                                    # live（docs/FRD/sample-data → src/generated）
+```
+
+通过时各打印一行 `wrote schema.json, … to <outDir>`；想亲见报错，临时删掉任一 rules.yaml 的覆盖性 derive/分支再跑（还原：`git checkout -- <该配置集目录>`）。检查器单测（缺失词报错、NA 豁免、报错优先级）在 `scripts/gen-ui-schemas.test.mjs` 的 coverage 块；六套源满填输入过引擎 `expandRules` 的回归网在 `scripts/gen-coverage.test.mjs`。
+
 ## 测试
 
 ```bash
 cd spike
 npm test                                              # 全部测试（vitest run）
-npx vitest run scripts/gen-ui-schemas.test.mjs        # 仅生成器单测
+npx vitest run scripts/gen-ui-schemas.test.mjs        # 仅生成器单测（含 #85 coverage 块）
 npx vitest run scripts/gen-ui-schemas.e2e.test.mjs    # 端到端
+npx vitest run scripts/gen-coverage.test.mjs          # 覆盖回归网 + 3-sub 引擎 CLI 验收（#85）
 npx vitest                                            # watch 模式，随改随跑
 npm run lint                                          # oxlint
 ```
@@ -117,4 +141,5 @@ npm run lint                                          # oxlint
 - **端到端**（`scripts/gen-ui-schemas.e2e.test.mjs`）：以子进程跑真实生成脚本（`[sourceDir] [outDir]` 参数），消费 `scripts/e2e/3-level`、`scripts/e2e/4-level` 两组嵌套 fixture，断言五份产物与重复生成幂等；产物写入临时目录，测试结束自动清理
 - **gen:colors 演示配置集**（`scripts/config-gen-color.test.mjs`）：把五套 `config-gen-color/` 配置集各复制到临时目录、子进程实跑真实脚本（不动仓库文件），断言上文各场景的预期输出与"文件保持原样"；集 1/4/5 剥离 key 证明可离线，集 2/3 调真实 LLM 重问全部 5 词（无 key 时自动跳过）
 - **gen:ui-schemas 演示配置集**（`scripts/config.test.mjs`）：把三套 `config/` 配置集各复制到临时目录、以显式 outDir 子进程实跑真实生成器（不动仓库文件，live `src/generated` 断言不变），断言五份产物齐全、三套产物形态互异（平铺/两层/子聚合），且带备份的两套可剥离 key 离线跑完整 gen 链（backup current、文件字节不变）
+- **覆盖回归网 + 引擎 CLI 验收**（`scripts/gen-coverage.test.mjs`，#85）：六套源（live + 三套 config + 两套 e2e）进程内经 buildArtifacts 生成、signal-type 适配回引擎字符串数组形状、满填输入（每叶子取其类型首个非 NA 词）过 `expandRules` 不炸；3-sub-aggregates 另以真实 `cli.js` 子进程复现 #85 手工红测——`形态` 解析为一张派生票（非展平叶子）
 - **组件/逻辑测试**（`src/*.test.jsx`、`src/signal-stats.test.js`）：信号录入表单与统计逻辑
