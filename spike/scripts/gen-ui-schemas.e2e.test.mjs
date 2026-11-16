@@ -87,8 +87,8 @@ test('e2e 3-level: script emits all five artifacts, rules.json nests one level d
               name: '形态',
               default: 'NA',
               derive: [
-                { signal: '不能多', operator: 'equal', value: 1 },
-                { signal: '不能空', operator: 'equal', value: 1 },
+                { signal: '不能多', operator: 'equal', value: 2 },
+                { signal: '不能空', operator: 'equal', value: 2 },
                 { signal: '等待', operator: 'equal', value: 2 },
               ],
             },

@@ -43,8 +43,8 @@
     - { signal: 不能多, operator: equal, value: 2 }
     - { signal: 不能空, operator: equal, value: 2 }
     - { signal: 等待,   operator: equal, value: 2 }   # 全体一致 derive（#85）：头肩/双顶都 等待
-  # 头肩/双顶双向同触发时两条 equal 1 derive 竞态——与 live S&R 同构的既有已接受竞态
-  #（预先存在，非 #85 引入；#85 仅新增 等待 全体一致 derive）
+  # 三条 derive 全体一致（equal 2：两子同词才触发）——按子数算术两两互斥，无竞态
+  #（否决 derive 原为 equal 1，与 live S&R 的双向同触发竞态同构，故改全体一致）
 - rule: 4                        # 预测：目标位/止损（t6）
   default: NA
   derive:
