@@ -18,9 +18,14 @@ If you are developing a production application, we recommend using TypeScript wi
 ## gen：YAML 源数据 → 五份 JSON 产物
 
 ```bash
-cd spike && npm run gen                            # 消费 docs/FRD/sample-data，产物写入 src/generated
-cd spike && npm run gen -- <sourceDir> <outDir>   # 可选参数：指定另外的源数据/输出目录
-node spike/scripts/gen.mjs <sourceDir> <outDir>   # 仓库根目录等效写法
+cd spike
+npm run gen                            # 消费 docs/FRD/sample-data，产物写入 src/generated
+npm run gen -- <sourceDir> <outDir>   # 可选参数：指定另外的源数据/输出目录
+node scripts/gen.mjs <sourceDir> <outDir>   # 仓库根目录等效写法
+# Example
+npm run gen -- scripts/config/2-nested/ scripts/config/2-nested/out
+npm run gen -- scripts/config/3-sub-aggregates scripts/config/3-sub-aggregates/out
+
 # 串联两步，等价于（各步亦可单独跑）：
 #   npm run gen:colors -- <sourceDir>              # 第一步 assign-colors.mjs，只收 [sourceDir]
 #   npm run gen:ui-schemas -- <sourceDir> <outDir> # 第二步 gen-ui-schemas.mjs

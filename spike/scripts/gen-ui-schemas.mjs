@@ -6,7 +6,7 @@
 // word of the leaf types beneath a rule must be producible by it (NA exempt,
 // #86). Run via `npm run gen:ui-schemas` (spike/) or
 // `node spike/scripts/gen-ui-schemas.mjs [sourceDir] [outDir]` (repo root).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { load } from 'js-yaml'
@@ -453,6 +453,9 @@ if (isMain) {
     rules: 'rules.json',
     signalType: 'signal-type.json',
   }
+  // outDir is script-owned: clear it so stale files from a previous run (e.g.
+  // another fixture set) never survive.
+  rmSync(outDir, { recursive: true, force: true })
   mkdirSync(outDir, { recursive: true })
   for (const [name, value] of Object.entries(artifacts)) {
     writeFileSync(join(outDir, FILE_NAMES[name]), JSON.stringify(value, null, 2) + '\n')
