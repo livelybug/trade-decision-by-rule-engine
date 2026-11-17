@@ -236,11 +236,12 @@ test('e2e: regeneration is idempotent (byte-identical artifacts)', () => {
   }
 })
 
-// outDir is script-owned: a stale file from an earlier run (e.g. another
-// fixture set) must not survive the next one.
-test('e2e: outDir is cleared before writing', () => {
+// Only the generator's own five json files are removed before writing; other
+// files in outDir (here stale.json) stay.
+test('e2e: only the five generated json files are removed', () => {
   const outDir = mkdtempSync(join(tmpdir(), 'gen-ui-schemas-'))
   writeFileSync(join(outDir, 'stale.json'), '{}\n')
+  writeFileSync(join(outDir, 'rules.json'), '{"stale": true}\n')
   execFileSync(process.execPath, [script, fixture('3-level'), outDir], { encoding: 'utf8' })
   try {
     expect(readdirSync(outDir).sort()).toEqual([
@@ -248,8 +249,10 @@ test('e2e: outDir is cleared before writing', () => {
       'rules.json',
       'schema.json',
       'signal-type.json',
+      'stale.json',
       'uiSchema.json',
     ])
+    expect(readOut(outDir, 'rules.json').top.default).toBe('等待')
   } finally {
     rmSync(outDir, { recursive: true, force: true })
   }

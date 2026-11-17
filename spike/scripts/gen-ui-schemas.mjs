@@ -453,9 +453,9 @@ if (isMain) {
     rules: 'rules.json',
     signalType: 'signal-type.json',
   }
-  // outDir is script-owned: clear it so stale files from a previous run (e.g.
-  // another fixture set) never survive.
-  rmSync(outDir, { recursive: true, force: true })
+  // Remove only the artifacts this script owns so stale versions from a
+  // previous run never survive; other files in outDir stay untouched.
+  for (const file of Object.values(FILE_NAMES)) rmSync(join(outDir, file), { force: true })
   mkdirSync(outDir, { recursive: true })
   for (const [name, value] of Object.entries(artifacts)) {
     writeFileSync(join(outDir, FILE_NAMES[name]), JSON.stringify(value, null, 2) + '\n')
