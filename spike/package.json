@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "gen": "npm run gen:colors && npm run gen:ui-schemas",
+    "gen": "node scripts/gen.mjs",
     "gen:colors": "node scripts/assign-colors.mjs",
     "gen:ui-schemas": "node scripts/gen-ui-schemas.mjs",
     "test": "vitest run"
