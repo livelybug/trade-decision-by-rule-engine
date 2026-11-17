@@ -18,11 +18,19 @@ If you are developing a production application, we recommend using TypeScript wi
 ## gen：YAML 源数据 → 五份 JSON 产物
 
 ```bash
-cd spike && npm run gen                  # 消费 docs/FRD/sample-data，产物写入 src/generated
-node spike/scripts/assign-colors.mjs     # 仓库根目录等效写法：第一步 gen:colors
-node spike/scripts/gen-ui-schemas.mjs    # 仓库根目录等效写法：第二步 gen:ui-schemas
-# 可选参数 [sourceDir]（assign-colors）/ [sourceDir] [outDir]（gen-ui-schemas）：
-# 指定另外的源数据/输出目录（e2e 的 3/4 层嵌套 fixture 与下文 config 配置集即用此入口）
+cd spike
+npm run gen                            # 消费 docs/FRD/sample-data，产物写入 src/generated
+npm run gen -- <sourceDir> <outDir>   # 可选参数：指定另外的源数据/输出目录
+node scripts/gen.mjs <sourceDir> <outDir>   # 仓库根目录等效写法
+# Example
+npm run gen -- scripts/config/2-nested/ scripts/config/2-nested/out
+npm run gen -- scripts/config/3-sub-aggregates scripts/config/3-sub-aggregates/out
+
+# 串联两步，等价于（各步亦可单独跑）：
+#   npm run gen:colors -- <sourceDir>              # 第一步 assign-colors.mjs，只收 [sourceDir]
+#   npm run gen:ui-schemas -- <sourceDir> <outDir> # 第二步 gen-ui-schemas.mjs
+# 只给 <sourceDir> 不给 <outDir> 时，第二步仍写 live 的 spike/src/generated/
+# （除非有意改写 live 产物，务必带显式 outDir）；e2e 的 3/4 层嵌套 fixture 与下文 config 配置集即用此入口
 ```
 
 `npm run gen` 串联两步：先 `gen:colors`（assign-colors.mjs，彩色分类的 LLM 步骤 — 检测到漂移才调用 API：color.backup.json 与 color.yaml 的 rubric/词表任一不一致、或备份缺失/损坏时，全量重问所有信号词，DeepSeek 走 openai 兼容 SDK，可用 LLM_BASE_URL/LLM_API_KEY/LLM_MODEL 换供应商），后 `gen:ui-schemas`（离线、确定性、fail-closed）。
@@ -97,8 +105,8 @@ cd spike && npm run gen:ui-schemas -- scripts/config/3-sub-aggregates scripts/co
 集 1/2 的备份与词表恰好一致（当前），可**离线**跑完整 `npm run gen` 链（gen:colors 零 API 调用、文件字节不变，再 gen:ui-schemas）：
 
 ```bash
-cd spike && npm run gen:colors -- scripts/config/1-flat        # → colors: backup current
-cd spike && npm run gen:ui-schemas -- scripts/config/1-flat scripts/config/1-flat/out
+cd spike && npm run gen -- scripts/config/1-flat scripts/config/1-flat/out
+# → colors: backup current（零 API 调用、文件字节不变），随后 wrote schema.json, …（一条命令即先前的 gen:colors + gen:ui-schemas 两步）
 ```
 
 集 3 无备份，只跑 gen:ui-schemas 同样完全离线；若对它跑 gen:colors 会触发全量重问（需 LLM_API_KEY，且会改写 color.yaml 并生成未跟踪的 color.backup.json —— 还原：`git checkout -- spike/scripts/config/3-sub-aggregates/ && rm -f spike/scripts/config/3-sub-aggregates/color.backup.json`）。

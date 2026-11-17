@@ -2,7 +2,7 @@
 // two extra yaml source sets — 3-level and 4-level nesting — and assert all
 // five artifacts. Engine-side decision semantics are issue #18's scope.
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -233,5 +233,24 @@ test('e2e: regeneration is idempotent (byte-identical artifacts)', () => {
   } finally {
     rmSync(first, { recursive: true, force: true })
     rmSync(second, { recursive: true, force: true })
+  }
+})
+
+// outDir is script-owned: a stale file from an earlier run (e.g. another
+// fixture set) must not survive the next one.
+test('e2e: outDir is cleared before writing', () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'gen-ui-schemas-'))
+  writeFileSync(join(outDir, 'stale.json'), '{}\n')
+  execFileSync(process.execPath, [script, fixture('3-level'), outDir], { encoding: 'utf8' })
+  try {
+    expect(readdirSync(outDir).sort()).toEqual([
+      'formData.json',
+      'rules.json',
+      'schema.json',
+      'signal-type.json',
+      'uiSchema.json',
+    ])
+  } finally {
+    rmSync(outDir, { recursive: true, force: true })
   }
 })
