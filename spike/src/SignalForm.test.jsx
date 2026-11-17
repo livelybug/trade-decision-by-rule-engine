@@ -87,7 +87,7 @@ test('onChange debugs the mapped facts alongside formData', () => {
   })
   expect(debug).toHaveBeenCalledWith('formData', expect.objectContaining({ indicators: expect.any(Array) }))
   expect(debug).toHaveBeenCalledWith('facts', expect.objectContaining({
-    signals: expect.objectContaining({ 'EMA89 + DKX': { signal: '空' } }),
+    signals: expect.objectContaining({ 'EMA89 + DKX': { signal: '空', type: 2 } }),
   }))
 })
 
@@ -99,7 +99,7 @@ test('controlled usage: onChange still debugs mapped facts and forwards formData
     target: { value: '1' }, // 空
   })
   expect(debug).toHaveBeenCalledWith('facts', expect.objectContaining({
-    signals: expect.objectContaining({ 'EMA89 + DKX': { signal: '空' } }),
+    signals: expect.objectContaining({ 'EMA89 + DKX': { signal: '空', type: 2 } }),
   }))
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ indicators: expect.any(Array) }))
 })
