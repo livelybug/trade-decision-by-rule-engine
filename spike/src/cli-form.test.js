@@ -1,5 +1,5 @@
 // cli-form.test.js — #91 CLI 契约：
-//   T1 等价：现场三件套（src/generated formData/rules/signal-type，富形状）
+//   T1 等价：现场三件套（config/out formData/rules/signal-type，富形状）
 //   满填后经真实子进程跑 cli-form.js，stdout 树必须与进程内同链
 //   runEngine(toFacts + toEngineSignalType) 的 tree 深等 —— cli-form 只是
 //   薄壳，不得引入任何额外行为。
@@ -14,9 +14,9 @@ import { expect, test } from 'vitest'
 import { runEngine } from './engine/index.js'
 import { toEngineSignalType } from './engine/signal-type-adapter.js'
 import { toFacts } from './to-facts.js'
-import formData from './generated/formData.json'
-import generatedRules from './generated/rules.json'
-import richSignalType from './generated/signal-type.json'
+import formData from '@config/out/formData.json'
+import generatedRules from '@config/out/rules.json'
+import richSignalType from '@config/out/signal-type.json'
 
 const run = promisify(execFile)
 const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url))
@@ -52,7 +52,7 @@ test('T1 现场三件套满填：cli-form 子进程 stdout = 进程内 runEngine
     writeFileSync(tmpFilled, JSON.stringify(filled, null, 2) + '\n')
     const { stdout } = await run(
       process.execPath,
-      ['src/cli-form.js', tmpFilled, 'src/generated/rules.json', 'src/generated/signal-type.json'],
+      ['src/cli-form.js', tmpFilled, 'config/out/rules.json', 'config/out/signal-type.json'],
       { cwd: dir('..') }
     )
     expect(JSON.parse(stdout)).toStrictEqual(expected.tree)

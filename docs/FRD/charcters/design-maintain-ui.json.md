@@ -1,7 +1,7 @@
 # Design & Maintain Json
 ## Json for RJSF
 * RJSF: React JSON Schema Form (https://github.com/rjsf-team/react-jsonschema-form). 
-* 运行 npm run gen:ui-schemas，从 docs/FRD/sample-data/ 的 YAML 源数据（indicator.yaml、signal-type.yaml、color.yaml）生成四份 JSON：RJSF 可直接消费的 schema.json、uiSchema.json、formData.json，以及 signal-type.json。
+* 运行 npm run gen:ui-schemas，从 spike/config/ 的 YAML 源数据（indicator.yaml、signal-type.yaml、color.yaml）生成四份 JSON：RJSF 可直接消费的 schema.json、uiSchema.json、formData.json，以及 signal-type.json。
 * schema.json (what the form is), uiSchema.json (how to render it), and formData.json (what the formdata is) 
 
 ## Json for json-rules-engine

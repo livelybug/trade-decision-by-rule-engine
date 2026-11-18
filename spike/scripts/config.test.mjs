@@ -1,7 +1,7 @@
 // Locks the three manual demo sets of README's 手动体验 gen:ui-schemas section
 // to the outcomes README promises: each set is copied to a temp dir and run
 // through the real generator with an explicit outDir — the committed files
-// (and the live src/generated) are never touched, so a run cannot clobber the
+// (and the live config/out) are never touched, so a run cannot clobber the
 // shipped artifacts. The two backup-bearing sets additionally run the full gen
 // chain with the API keys stripped: their color.yaml/color.backup.json derive
 // from config-gen-color run outputs, so gen:colors must find the backup
@@ -16,7 +16,7 @@ import { expect, test } from 'vitest'
 const genUiSchemas = fileURLToPath(new URL('./gen-ui-schemas.mjs', import.meta.url))
 const assignColors = fileURLToPath(new URL('./assign-colors.mjs', import.meta.url))
 const set = (name) => fileURLToPath(new URL(`./config/${name}`, import.meta.url))
-const generated = fileURLToPath(new URL('../src/generated', import.meta.url))
+const generated = fileURLToPath(new URL('../config/out', import.meta.url))
 
 const ARTIFACTS = ['schema.json', 'uiSchema.json', 'formData.json', 'rules.json', 'signal-type.json']
 

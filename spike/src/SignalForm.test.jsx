@@ -2,7 +2,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, render, screen, within, fireEvent } from '@testing-library/react'
 import { SignalForm } from './SignalForm'
-import initialFormData from './generated/formData.json'
+import initialFormData from '@config/out/formData.json'
 
 afterEach(() => {
   cleanup()

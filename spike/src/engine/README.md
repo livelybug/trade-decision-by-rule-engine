@@ -43,7 +43,7 @@ fixtures by `index.test.js`).
 Three-file contract (ADR 0002): input leaves embed their signal type
 (`{"signal": "多", "type": 2}`); rules files carry no signal vocabulary;
 `signal-type.json` — a JSON transcription of
-`docs/FRD/sample-data/signal-type.yaml` (descriptions dropped), one copy per
+`spike/config/signal-type.yaml` (descriptions dropped), one copy per
 sample directory that uses it (`default/` and `sample_config/5/`) —
 supplies each type's enumeration. The legacy samples
 (`long`/`short`/`wait` values, not in the FRD enumeration) pair with the
@@ -236,8 +236,8 @@ plus flat `vol`. `band`'s derived vote flows up two levels: `speed` = leaf `avg`
 ## Generated rules.json verification (issue #18)
 
 The ADR 0001 semantics verified against the *generated* artifact, not a hand
-transcription: `spike/src/generated/rules.json` is what `npm run
-gen:ui-schemas` (spike/) emits from `docs/FRD/sample-data/` (issue #17). It is
+transcription: `spike/config/out/rules.json` is what `npm run
+gen:ui-schemas` (spike/) emits from `spike/config/` (issue #17). It is
 referenced directly — no copy, so the artifact under test cannot drift from
 the generator output. The handwritten inputs under `sample_config/gen/` use
 the `indicator.yaml` names (same shape as `sample_config/5`). Since #86 the
@@ -249,7 +249,7 @@ longer a veto word). One command,
 reproducible as-is (from this directory, `spike/src/engine/`):
 
 ```bash
-node cli.js sample_config/gen/input-majority.json ../generated/rules.json default/signal-type.json
+node cli.js sample_config/gen/input-majority.json ../../config/out/rules.json default/signal-type.json
 ```
 
 The three CLI arguments pair three provenances: the hand-written input
@@ -257,7 +257,7 @@ fixture, the **generated** rules original, and the hand-written
 `default/signal-type.json` — the same type-number → allowed-signal-words
 word list every other CLI test uses. Only the rules come from the generated
 set, because that is the artifact under verification; the generated
-`../generated/signal-type.json` has a different shape (per-word display
+`../../config/out/signal-type.json` has a different shape (per-word display
 classes for the UI, from `signal-type.yaml` + `color.yaml`), which the CLI
 does not consume.
 
@@ -308,7 +308,7 @@ Every JSON file under this directory (recursively) is regression-covered by
 | `pairings/2/` (input-rsi-long + rules-legacy), `pairings/3/` (input-timing-probe + rules-legacy), each + `signal-type-legacy.json` | `cli.samples.test.js` cases 2–3 | subprocess stdout byte-asserted against Expected outputs 2–3 |
 | `pairings/4/`–`pairings/7/` (input-nested / input-nested-timing-probe / input-nested-missing / input-rsi-long + `rules-nested.json` + `signal-type-legacy.json`) | `cli.samples.test.js` cases 4–7 | subprocess stdout byte-asserted against Expected outputs 4–7 |
 | `sample_config/3/`, `sample_config/4/`, `sample_config/5/` | `cli.samples.test.js` cases 8–10 | subprocess stdout byte-asserted |
-| `sample_config/gen/input-*.json` (7 scenarios) | `cli.gen.test.js` | subprocess stdout against the **generated** `../generated/rules.json` (table above) |
+| `sample_config/gen/input-*.json` (7 scenarios) | `cli.gen.test.js` | subprocess stdout against the **generated** `../../config/out/rules.json` (table above) |
 | `failed-config/repro-27/`, `repro-28/`, `cross-type/` | `index.test.js` | load-time fail-fast: `expandRules` throws naming the indicator; `cross-type` + `repro-27/input-absent.json` pins the empty-tally-key wide gate (no throw) |
 | `snapshots/rules-expanded-snapshot.json` + `snapshots/rules-engine-snapshot.json` | `index.test.js` | expected values of the snapshot tests — never run as inputs |
 
@@ -320,6 +320,11 @@ dump rewritten on every CLI run (see How it works).
 npx vitest run src/engine/cli.gen.test.js          # seven generated-rules scenarios (R4)
 npx vitest run src/engine                         # whole engine dir
 ```
+
+Fresh clone: `spike/config/out/` is untracked, so a direct `npx vitest run` or
+`node src/engine/cli.js` needs one gen run first (any of `npm test` /
+`npm run dev` / `npm run build`, or `npm run gen:ui-schemas` from `spike/`) —
+regeneration is the restore.
 
 ## How it works
 

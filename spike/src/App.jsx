@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { SignalForm } from './SignalForm'
 import { signalStats } from './signal-stats'
-import initialFormData from './generated/formData.json'
+import initialFormData from '@config/out/formData.json'
 import './App.css'
 
 // 命中规则：规则引擎接入前的静态示例（对齐设计稿面板）

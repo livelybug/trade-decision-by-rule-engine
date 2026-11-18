@@ -3,7 +3,7 @@
 // equals:
 //   npm run gen:colors -- [sourceDir]
 //   npm run gen:ui-schemas -- [sourceDir] [outDir]
-// No args -> both steps use their shipped defaults (docs/FRD/sample-data -> src/generated).
+// No args -> both steps use their shipped defaults (spike/config -> spike/config/out).
 // Inputs: argv[2] = optional sourceDir (both steps), argv[3] = optional outDir (step 2 only).
 // Success: both steps run, exit 0. Failure: exit with the first failing step's exit code.
 import { spawnSync } from 'node:child_process'

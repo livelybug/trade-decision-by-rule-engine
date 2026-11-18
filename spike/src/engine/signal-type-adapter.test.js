@@ -6,7 +6,7 @@ import { toEngineSignalType } from './signal-type-adapter'
 // 富对象取 word、丢 class，字符串原样透传（同一 signals 数组内混用两种形状合法）。
 // 两个消费者：UI 内存中调 runEngine 前转换、cli.js 的默认第三参。输入不被改动。
 
-// 镜像 src/generated/signal-type.json 的富形状（type 4/5 词汇与 2/3 重复，略）。
+// 镜像 config/out/signal-type.json 的富形状（type 4/5 词汇与 2/3 重复，略）。
 const rich = [
   { type: 1, signals: [] },
   {

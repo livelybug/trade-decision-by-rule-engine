@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import Form from '@rjsf/core'
 import validator from '@rjsf/validator-ajv8'
-import schema from './generated/schema.json'
-import uiSchema from './generated/uiSchema.json'
-import initialFormData from './generated/formData.json'
+import schema from '@config/out/schema.json'
+import uiSchema from '@config/out/uiSchema.json'
+import initialFormData from '@config/out/formData.json'
 import { toFacts } from './to-facts'
 
 // Controlled when App passes value/onChange (banner/reset need formData);
