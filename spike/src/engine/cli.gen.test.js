@@ -1,6 +1,6 @@
 // cli.gen.test.js — 生成的 rules.json 语义验证（原 tests/rule-verify/
 // trade-fixed.gen.test.js，issue #18 语义 + #38 移植）：#17 生成器产出的
-// src/generated/rules.json 在此被直接引用（不做副本——副本会静默漂移，验证对象必须
+// config/out/rules.json 在此被直接引用（不做副本——副本会静默漂移，验证对象必须
 // 是生成物本身），配 sample_config/gen/ 手写样例输入（指标名与 indicator.yaml 一致）
 // 逐场景实跑，验证 ADR 0001 已定语义：多数决 ≥2 容忍 1 票反向、任何等待一票否决、
 // 无命中默认等待（fail-closed）；#85 起无方向的否决（不能多/不能空）升为结论、
@@ -19,7 +19,7 @@ import { expect, test } from 'vitest'
 const run = promisify(execFile)
 const engineDir = fileURLToPath(new URL('./', import.meta.url))
 const j = o => JSON.stringify(o, null, 2) + '\n'
-const GEN_RULES = '../generated/rules.json'   // 生成物原件，单一事实来源
+const GEN_RULES = '../../config/out/rules.json'   // 生成物原件，单一事实来源
 // [场景, 输入, 期望输出] —— 除双触发外全部逐字节断言
 const cases = [
   ['多数决：2多1空 → 多（≥2 容忍 1 票反向）', 'input-majority.json',

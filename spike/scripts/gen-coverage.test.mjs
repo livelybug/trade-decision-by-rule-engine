@@ -31,7 +31,7 @@ const SOURCES = [
   ['1-flat', './config/1-flat'],
   ['2-nested', './config/2-nested'],
   ['3-sub-aggregates', './config/3-sub-aggregates'],
-  ['live', '../../docs/FRD/sample-data'],
+  ['live', '../config'],
   ['e2e/3-level', './e2e/3-level'],
   ['e2e/4-level', './e2e/4-level'],
 ]

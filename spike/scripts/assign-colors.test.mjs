@@ -12,7 +12,7 @@ import {
   toBackup,
 } from './assign-colors.mjs'
 
-const SAMPLE_DIR = fileURLToPath(new URL('../../docs/FRD/sample-data/', import.meta.url))
+const SAMPLE_DIR = fileURLToPath(new URL('../config/', import.meta.url))
 
 // The canonical color.yaml bytes (issue #39 class table). formatColorYaml must
 // reproduce them exactly, so a scripted run never perturbs a settled file.

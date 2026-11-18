@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { toFacts } from './to-facts'
-import initialFormData from './generated/formData.json'
+import initialFormData from '@config/out/formData.json'
 
 // Flat formData with one indicator row per given signal value (uniform leaf type 2).
 const flat = (signals) => ({

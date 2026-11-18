@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { signalStats } from './signal-stats'
-import initialFormData from './generated/formData.json'
+import initialFormData from '@config/out/formData.json'
 
 // Flat formData with one indicator row per given signal value.
 const flat = (signals) => ({

@@ -1,5 +1,5 @@
 // Generates RJSF artifacts (schema.json / uiSchema.json / formData.json) from
-// docs/FRD/sample-data/{indicator,signal-type}.yaml (issue #2), the
+// spike/config/{indicator,signal-type}.yaml (issue #2), the
 // engine-executable rules.json from rules.yaml bound via `rule: N` (issue
 // #17), and signal-type.json mapping every word to its display class from
 // color.yaml (issue #39). Fail-closed rule coverage check (issue #85): every
@@ -12,8 +12,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { load } from 'js-yaml'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
-const SOURCE_DIR = join(scriptDir, '..', '..', 'docs', 'FRD', 'sample-data')
-const OUT_DIR = join(scriptDir, '..', 'src', 'generated')
+const SOURCE_DIR = join(scriptDir, '..', 'config')
+const OUT_DIR = join(scriptDir, '..', 'config', 'out')
 
 const ARRAY_LOCKED = { addable: false, orderable: false, removable: false }
 const ID_HIDDEN = { 'ui:widget': 'hidden' }
@@ -436,7 +436,7 @@ const isMain =
 if (isMain) {
   // Optional CLI overrides — `node gen-ui-schemas.mjs [sourceDir] [outDir]` —
   // used by the e2e fixture sets (3/4-level nesting); defaults are the
-  // shipped sample data and spike/src/generated.
+  // live 配置集 (spike/config) and spike/config/out.
   const sourceDir = process.argv[2] ? resolve(process.argv[2]) : SOURCE_DIR
   const outDir = process.argv[3] ? resolve(process.argv[3]) : OUT_DIR
   const indicators = load(readFileSync(join(sourceDir, 'indicator.yaml'), 'utf8'))

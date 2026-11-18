@@ -6,7 +6,7 @@ import { buildArtifacts } from './gen-ui-schemas.mjs'
 const readYaml = (file) =>
   load(
     readFileSync(
-      new URL(`../../docs/FRD/sample-data/${file}`, import.meta.url),
+      new URL(`../config/${file}`, import.meta.url),
       'utf8'
     )
   )
@@ -232,10 +232,11 @@ test('rules.json: aggregate entries and top come from the bound rules.yaml entri
 
 // Issue #17 "恢复成功": consuming rules.yaml and recognizing the `rule` key
 // must not perturb the three RJSF artifacts — regeneration stays byte-stable.
-// Truth source: the committed files in src/generated (pre-date rule bindings).
-// Issue #39: signal-type.json joins the committed-set check.
+// Truth source: the five JSONs the pretest hook just regenerated into
+// config/out (#92; untracked — regeneration is the restore).
+// Issue #39: signal-type.json joins the set check.
 const readGenerated = (file) =>
-  JSON.parse(readFileSync(new URL(`../src/generated/${file}`, import.meta.url), 'utf8'))
+  JSON.parse(readFileSync(new URL(`../config/out/${file}`, import.meta.url), 'utf8'))
 
 test('RJSF artifacts are unchanged by rules.yaml consumption', () => {
   const { schema, uiSchema, formData, signalType } = buildArtifacts(

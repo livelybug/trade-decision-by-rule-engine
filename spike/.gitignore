@@ -16,6 +16,9 @@ dist-ssr
 scripts/config/*/out/
 scripts/e2e/*/out/
 
+# The live 配置集's regen product (#92): untracked, predev/prebuild/pretest regen
+config/out/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

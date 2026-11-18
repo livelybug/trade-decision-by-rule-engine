@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "npm run gen:ui-schemas",
     "dev": "vite",
+    "prebuild": "npm run gen:ui-schemas",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
@@ -12,6 +14,7 @@
     "gen:colors": "node scripts/assign-colors.mjs",
     "gen:ui-schemas": "node scripts/gen-ui-schemas.mjs",
     "e2e": "node scripts/e2e.mjs",
+    "pretest": "npm run gen:ui-schemas",
     "test": "vitest run"
   },
   "dependencies": {

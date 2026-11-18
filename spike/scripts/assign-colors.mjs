@@ -1,4 +1,4 @@
-// Assigns every signal word of docs/FRD/sample-data/signal-type.yaml a display
+// Assigns every signal word of spike/config/signal-type.yaml a display
 // class (issue #39). color.yaml carries the human-owned rubric (class/color/
 // note) plus the script-owned word lists; color.backup.json is the drift
 // detector (#61 Task 2 / #58 Part 3): each run deep-compares the rubric against
@@ -15,7 +15,7 @@ import { isDeepStrictEqual, parseEnv } from 'node:util'
 import { load } from 'js-yaml'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
-const SOURCE_DIR = join(scriptDir, '..', '..', 'docs', 'FRD', 'sample-data')
+const SOURCE_DIR = join(scriptDir, '..', 'config')
 
 // Fail closed on unknown source keys, same style as gen-ui-schemas.mjs: a
 // typo'd or new color.yaml field stops the run naming the class and the key —

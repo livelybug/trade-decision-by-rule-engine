@@ -1,5 +1,5 @@
 // mapper-acceptance.test.js — issue #80 acceptance (red tests):
-//   T1: the live trio (src/generated formData/rules/signal-type) starts the
+//   T1: the live trio (config/out formData/rules/signal-type) starts the
 //   engine through the mapper pair toFacts + toEngineSignalType — the rich
 //   {word, class} signal-type shape must not reach expandRules (today it
 //   throws there on the S&R derive references).
@@ -20,9 +20,9 @@ import { buildArtifacts } from '../scripts/gen-ui-schemas.mjs'
 import { runEngine } from './engine/index.js'
 import { toEngineSignalType } from './engine/signal-type-adapter.js'
 import { toFacts } from './to-facts.js'
-import initialFormData from './generated/formData.json'
-import generatedRules from './generated/rules.json'
-import richSignalType from './generated/signal-type.json'
+import initialFormData from '@config/out/formData.json'
+import generatedRules from '@config/out/rules.json'
+import richSignalType from '@config/out/signal-type.json'
 
 const run = promisify(execFile)
 const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url))

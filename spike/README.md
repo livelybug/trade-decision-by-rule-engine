@@ -15,11 +15,24 @@ The React Compiler is not enabled on this template because of its impact on dev 
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
 
+## 上手
+
+```bash
+nvm use 24.15.0   # vite/vitest 需要新版 Node（系统 node v10 跑不动）
+cd spike
+npm ci            # 全新克隆一次
+npm test          # pretest  自动再生成 config/out/，再跑全部测试
+npm run dev       # predev   同上，再起 dev server
+npm run build     # prebuild 同上，再构建
+```
+
+三个入口都无需手动 gen——全新克隆开箱即跑。`spike/config/out/` 是未跟踪的再生成产物：永远不用 git restore，坏了就删掉重跑任一 gen 命令（再生成即还原）；源 YAML 有错时 pre 钩子会当场大声失败。
+
 ## gen：YAML 源数据 → 五份 JSON 产物
 
 ```bash
 cd spike
-npm run gen                            # 消费 docs/FRD/sample-data，产物写入 src/generated
+npm run gen                            # 消费 spike/config，产物写入 spike/config/out（out/ 已 gitignore，predev/prebuild/pretest 自动再生成）
 npm run gen -- <sourceDir> <outDir>   # 可选参数：指定另外的源数据/输出目录
 node scripts/gen.mjs <sourceDir> <outDir>   # 仓库根目录等效写法
 # Example
@@ -29,17 +42,25 @@ npm run gen -- scripts/config/3-sub-aggregates scripts/config/3-sub-aggregates/o
 # 串联两步，等价于（各步亦可单独跑）：
 #   npm run gen:colors -- <sourceDir>              # 第一步 assign-colors.mjs，只收 [sourceDir]
 #   npm run gen:ui-schemas -- <sourceDir> <outDir> # 第二步 gen-ui-schemas.mjs
-# 只给 <sourceDir> 不给 <outDir> 时，第二步仍写 live 的 spike/src/generated/
+# 只给 <sourceDir> 不给 <outDir> 时，第二步仍写 live 的 spike/config/out/
 # （除非有意改写 live 产物，务必带显式 outDir）；e2e 的 3/4 层嵌套 fixture 与下文 config 配置集即用此入口
 ```
 
 `npm run gen` 串联两步：先 `gen:colors`（assign-colors.mjs，彩色分类的 LLM 步骤 — 检测到漂移才调用 API：color.backup.json 与 color.yaml 的 rubric/词表任一不一致、或备份缺失/损坏时，全量重问所有信号词，DeepSeek 走 openai 兼容 SDK，可用 LLM_BASE_URL/LLM_API_KEY/LLM_MODEL 换供应商），后 `gen:ui-schemas`（离线、确定性、fail-closed）。
 
-输入 `docs/FRD/sample-data/` 的 YAML 源数据（indicator.yaml、signal-type.yaml、rules.yaml、color.yaml）与可选的 color.backup.json（缺失时视为漂移、全量重问后自动生成，此后作为漂移检测输入：class/color/note rubric 镜像 + 词表/分配快照，任一漂移或备份损坏即触发全量重问，全部一致时零 API 调用），在 `spike/src/generated/` 产出五份 JSON：
+输入 `spike/config/` 的 YAML 源数据（indicator.yaml、signal-type.yaml、rules.yaml、color.yaml）与可选的 color.backup.json（缺失时视为漂移、全量重问后自动生成，此后作为漂移检测输入：class/color/note rubric 镜像 + 词表/分配快照，任一漂移或备份损坏即触发全量重问，全部一致时零 API 调用），在 `spike/config/out/` 产出五份 JSON（untracked，predev/prebuild/pretest 自动再生成）：
 
 - **schema.json / uiSchema.json / formData.json**（RJSF 表单的 what/how/data）：来自 indicator.yaml + signal-type.yaml  
 - **rules.json**（json-rules-engine 可直接执行，与 spike/src/engine 样例同构的 `/indicators/top`）：来自 indicator.yaml 的 `rule: N` 绑定 + rules.yaml + signal-type.yaml
 - **signal-type.json**（每个信号词的展示类别 long/short/neutral/not-ready，顺序保持）：来自 signal-type.yaml + color.yaml
+
+应用经 vite 别名 `@config` 消费这些产物：默认指向 `spike/config`（live 配置集），设 `VITE_CONFIG_DIR`（shell 环境变量或 `spike/.env`，shell 优先；相对 spike/ 的路径，如某套演示配置集）可让应用改用另一个配置集。应用代码统一写 `import … from '@config/out/xxx.json'`。把应用指向另一套配置集需两步（predev 只再生成 live 的 out/，目标集的 out/ 要先手动生成）：
+
+```bash
+cd spike
+npm run gen:ui-schemas -- scripts/config/1-flat scripts/config/1-flat/out
+VITE_CONFIG_DIR=scripts/config/1-flat npm run dev      # 或写入 spike/.env（模板见 .env.example）
+```
 
 ### 手动体验 gen:colors 的五个场景（config-gen-color 配置集）
 
@@ -88,7 +109,7 @@ rm -f spike/scripts/config-gen-color/3-no-backup/color.backup.json
 
 ### 手动体验 gen:ui-schemas 的三个配置集（config 配置集）
 
-`spike/scripts/config/` 内置三套现成配置集，每套即一个 `[sourceDir]`，含生成器要读的四件套（indicator.yaml、signal-type.yaml、rules.yaml、color.yaml）；集 1/2 另含 `color.backup.json`，集 3 无备份（gen:ui-schemas 本身从不读它）。`color.yaml` / `color.backup.json` 承自 config-gen-color 各集的**真实 gen:colors 运行产出**；三套的 indicator/rules 内容刻意不同，产物形态随之不同（集 2/3 词表同承 #74 产出，signal-type.json 相同，其余四份互异）。手动运行必须带显式 outDir（集内已 gitignore 的 `out/`），否则会改写 live 的 `spike/src/generated/`：
+`spike/scripts/config/` 内置三套现成配置集，每套即一个 `[sourceDir]`，含生成器要读的四件套（indicator.yaml、signal-type.yaml、rules.yaml、color.yaml）；集 1/2 另含 `color.backup.json`，集 3 无备份（gen:ui-schemas 本身从不读它）。`color.yaml` / `color.backup.json` 承自 config-gen-color 各集的**真实 gen:colors 运行产出**；三套的 indicator/rules 内容刻意不同，产物形态随之不同（集 2/3 词表同承 #74 产出，signal-type.json 相同，其余四份互异）。手动运行必须带显式 outDir（集内已 gitignore 的 `out/`），否则会改写 live 的 `spike/config/out/`（可再生成，但会让当前配置集漂移，不建议）：
 
 ```bash
 cd spike && npm run gen:ui-schemas -- scripts/config/1-flat scripts/config/1-flat/out
@@ -129,7 +150,7 @@ npm run gen:ui-schemas -- scripts/config/2-nested          scripts/config/2-nest
 npm run gen:ui-schemas -- scripts/config/3-sub-aggregates  scripts/config/3-sub-aggregates/out
 npm run gen:ui-schemas -- scripts/e2e/3-level              scripts/e2e/3-level/out
 npm run gen:ui-schemas -- scripts/e2e/4-level              scripts/e2e/4-level/out
-npm run gen:ui-schemas                                    # live（docs/FRD/sample-data → src/generated）
+npm run gen:ui-schemas                                    # live（spike/config → spike/config/out）
 ```
 
 通过时各打印一行 `wrote schema.json, … to <outDir>`；想亲见报错，临时删掉任一 rules.yaml 的覆盖性 derive/分支再跑（还原：`git checkout -- <该配置集目录>`）。检查器单测（缺失词报错、NA 豁免、报错优先级）在 `scripts/gen-ui-schemas.test.mjs` 的 coverage 块；六套源满填输入过引擎 `expandRules` 的回归网在 `scripts/gen-coverage.test.mjs`。
@@ -158,6 +179,7 @@ npm run e2e -- scripts/config/3-sub-aggregates  # 集 3 无备份：走 LLM 全�
 
 ```bash
 cd spike
+# 全新克隆直接 npx vitest run（绕过 npm test 的 pretest）前，先跑一次：npm run gen:ui-schemas
 npm test                                              # 全部测试（vitest run）
 npx vitest run scripts/gen-ui-schemas.test.mjs     # generator unit tests + #85 checker block (R1)
 npx vitest run scripts/gen-ui-schemas.e2e.test.mjs # e2e fixture deep-equals (3/4-level)
@@ -170,6 +192,6 @@ npx vitest run <file> -t "R5"                     # single test by name (e.g. th
 
 - **端到端**（`scripts/gen-ui-schemas.e2e.test.mjs`）：以子进程跑真实生成脚本（`[sourceDir] [outDir]` 参数），消费 `scripts/e2e/3-level`、`scripts/e2e/4-level` 两组嵌套 fixture，断言五份产物与重复生成幂等；产物写入临时目录，测试结束自动清理
 - **gen:colors 演示配置集**（`scripts/config-gen-color.test.mjs`）：把五套 `config-gen-color/` 配置集各复制到临时目录、子进程实跑真实脚本（不动仓库文件），断言上文各场景的预期输出与"文件保持原样"；集 1/4/5 剥离 key 证明可离线，集 2/3 调真实 LLM 重问全部 5 词（无 key 时自动跳过）
-- **gen:ui-schemas 演示配置集**（`scripts/config.test.mjs`）：把三套 `config/` 配置集各复制到临时目录、以显式 outDir 子进程实跑真实生成器（不动仓库文件，live `src/generated` 断言不变），断言五份产物齐全、三套产物形态互异（平铺/两层/子聚合），且带备份的两套可剥离 key 离线跑完整 gen 链（backup current、文件字节不变）
+- **gen:ui-schemas 演示配置集**（`scripts/config.test.mjs`）：把三套 `config/` 配置集各复制到临时目录、以显式 outDir 子进程实跑真实生成器（不动仓库文件，live `config/out` 断言不变），断言五份产物齐全、三套产物形态互异（平铺/两层/子聚合），且带备份的两套可剥离 key 离线跑完整 gen 链（backup current、文件字节不变）
 - **覆盖回归网 + 引擎 CLI 验收**（`scripts/gen-coverage.test.mjs`，#85）：六套源（live + 三套 config + 两套 e2e）进程内经 buildArtifacts 生成、signal-type 适配回引擎字符串数组形状、满填输入（每叶子取其类型首个非 NA 词）过 `expandRules` 不炸；3-sub-aggregates 另以真实 `cli.js` 子进程复现 #85 手工红测——`形态` 解析为一张派生票（非展平叶子）
 - **组件/逻辑测试**（`src/*.test.jsx`、`src/signal-stats.test.js`）：信号录入表单与统计逻辑
