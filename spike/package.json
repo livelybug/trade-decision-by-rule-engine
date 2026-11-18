@@ -11,6 +11,7 @@
     "gen": "node scripts/gen.mjs",
     "gen:colors": "node scripts/assign-colors.mjs",
     "gen:ui-schemas": "node scripts/gen-ui-schemas.mjs",
+    "e2e": "node scripts/e2e.mjs",
     "test": "vitest run"
   },
   "dependencies": {

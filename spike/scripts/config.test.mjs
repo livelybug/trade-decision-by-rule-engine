@@ -9,7 +9,7 @@
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 
@@ -28,10 +28,12 @@ const bytesNow = (dir) =>
       .map((file) => [file, readFileSync(join(dir, file), 'utf8')])
   )
 
-// Copies a set to a temp dir — the committed files are never touched.
+// Copies a set to a temp dir — the committed files are never touched. out/ is
+// skipped (same rule as bytesNow): an e2e run (#91) leaves regenerable
+// leftovers there that would break the exact-readdir artifact assertions.
 function copySet(name) {
   const dir = mkdtempSync(join(tmpdir(), 'config-'))
-  cpSync(set(name), dir, { recursive: true })
+  cpSync(set(name), dir, { recursive: true, filter: (src) => basename(src) !== 'out' })
   return dir
 }
 
