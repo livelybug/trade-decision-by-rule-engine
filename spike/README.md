@@ -134,6 +134,26 @@ npm run gen:ui-schemas                                    # live（docs/FRD/samp
 
 通过时各打印一行 `wrote schema.json, … to <outDir>`；想亲见报错，临时删掉任一 rules.yaml 的覆盖性 derive/分支再跑（还原：`git checkout -- <该配置集目录>`）。检查器单测（缺失词报错、NA 豁免、报错优先级）在 `scripts/gen-ui-schemas.test.mjs` 的 coverage 块；六套源满填输入过引擎 `expandRules` 的回归网在 `scripts/gen-coverage.test.mjs`。
 
+## e2e：一条命令跑通 生成 → 满填 → 决策（#91）
+
+不碰 UI、不写测试代码，一条命令看引擎对一套配置集作出决策。`npm run e2e -- <setDir>`（`outDir = <setDir>/out`；缺参数 → 打印 usage 一行 + 退出码 1）串起三步：
+
+1. **gen 全链**：子进程 `npm run gen -- <setDir> <setDir>/out`，即上文 gen:colors + gen:ui-schemas 两步；
+2. **满填**：读 `out/formData.json`，给每个叶子的 `signal` 填其类型词表的**首个非 NA 词**（来源 `out/signal-type.json`），原地写回——与 `gen-coverage.test.mjs` 的满填约定同一条规则；
+3. **决策**：`node src/cli-form.js out/formData.json out/rules.json out/signal-type.json`，结果树打印并存入 `out/result.json`。
+
+**通过 = 退出码 0**（工作流跑通器，非测试套件，不做内容断言）：
+
+```bash
+cd spike
+npm run e2e -- scripts/config/2-nested          # 集 2 备份当前：gen:colors 零 API 调用，可离线
+npm run e2e -- scripts/config/3-sub-aggregates  # 集 3 无备份：走 LLM 全量重问，key 自动从 spike/.env 加载
+```
+
+- **产物**（`<setDir>/out/`）：五份 gen JSON（schema.json / uiSchema.json / formData.json / rules.json / signal-type.json）+ 满填后的 `formData.json` + `result.json`。没有 `out/input.json` / `signal-type.engine.json`——facts 1 转换在 cli-form 进程内完成；`color.backup.json` 写在 `color.yaml` 旁边（配置集目录内），不在 out/。
+- **`src/cli-form.js`（决策 CLI）**：argv `[formData.json] [rules.json] [signal-type.json]` 三者均必填（缺任一 → usage + 退出码 1），进程内跑 `runEngine(toFacts(formData), rules, toEngineSignalType(signalType))`，打印 `tree`。与 `src/engine/cli.js` 并存、输入不同：后者是引擎原始 CLI，吃字符串数组形状的 signal-type。
+- **副作用（有意保留，不自动还原）**：改写后的 `color.yaml` 与新生成的 `color.backup.json` 留在磁盘（集 2 备份当前、字节不变；集 3 还原（自 spike/）：`git checkout -- scripts/config/3-sub-aggregates/ && rm -f scripts/config/3-sub-aggregates/color.backup.json`）；`out/` 已 gitignore，无需还原。
+
 ## 测试
 
 ```bash

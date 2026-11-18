@@ -20,6 +20,14 @@ _Avoid_: 整合型、integrator、父指标
 指标在某一时刻的取值，只能取自其信号类型允许的枚举。
 _Avoid_: 状态、vote
 
+**facts 2（表单树）**:
+表单原始树，即 formData（RJSF 数组形态）：`indicators` 节点数组，节点带 `id` 与 `name`，叶子带表单 schema 约束的枚举 `signal`；映射层 `toFacts` 的入参。
+_Avoid_: 表单数据、UI 输入
+
+**facts 1（引擎事实）**:
+引擎事实，`engine.run(facts)` 的入参：`signals` 键控嵌套对象，全树不含数组，name 原样作键，叶子只承载 name、children、signal；未录入与 NA 同映射为 `{}`。
+_Avoid_: 引擎输入、raw facts
+
 **综合结论**:
 规则引擎对全部一级指标（含聚合指标的一票）表决出的最终结论，∈ {多, 空, 等待}，无方向时否决/提醒词可升为结论（#85）。
 _Avoid_: overall、top、最终信号
