@@ -1,3 +1,6 @@
 .agents
+.claude
 node_modules
+spike/node_modules
 .env
+spike/.env
