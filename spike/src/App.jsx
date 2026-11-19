@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
 import { SignalForm } from './SignalForm'
-import { signalStats } from './signal-stats'
+import { signalProgress } from './signal-progress'
 import { colors } from './colors'
+import { runEngine } from './engine/index'
+import { toEngineSignalType } from './engine/signal-type-adapter'
+import { toFacts } from './to-facts'
 import initialFormData from '@config/out/formData.json'
+import rules from '@config/out/rules.json'
+import signalTypes from '@config/out/signal-type.json'
 import './App.css'
 
 // 命中规则：规则引擎接入前的静态示例（对齐设计稿面板）
@@ -21,21 +26,29 @@ const HIT_RULES = [
   },
 ]
 
-// key 供文案与 className（.concl-word.off 仍是 CSS 态）；颜色由 colors.classColor
-// 内联下发（#82），off = 尚未录入，不着色
-const CONCLUSION_WORD = {
-  long: '做多',
-  short: '做空',
-  neutral: '观望',
-  off: '未输入',
-}
+// #41：综合结论 = 引擎对当前表单态的 overall（raw 词：多/空/等待/未就绪…），
+// 表单每次变更异步重跑；signal-type.json 是富形状（{word,class}），runEngine
+// 前经适配器转 string[]。
+const engineSignalTypes = toEngineSignalType(signalTypes)
 
 function App() {
   const [formData, setFormData] = useState(initialFormData)
+  const [overall, setOverall] = useState(null)
   const [rulesOpen, setRulesOpen] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
-  const { total, filled, conclusion } = signalStats(formData)
-  const conclusionKey = conclusion ?? 'off'
+  const { total, filled } = signalProgress(formData)
+  // 未输入是 UI 态（0 已填），显式覆盖引擎默认（空表引擎会答未就绪）
+  const off = filled === 0
+
+  useEffect(() => {
+    let live = true // last-write-wins：变更期间旧 run 的落盘被丢弃
+    runEngine(toFacts(formData), rules, engineSignalTypes).then(
+      (r) => live && setOverall(r.overall)
+    )
+    return () => {
+      live = false
+    }
+  }, [formData])
 
   useEffect(() => {
     if (!resetOpen) return
@@ -50,10 +63,10 @@ function App() {
         <div className="banner-in">
           <div className="concl">
             <span
-              className={`concl-word ${conclusionKey}`}
-              style={conclusion ? { color: colors.classColor(conclusion) } : undefined}
+              className={`concl-word${off ? ' off' : ''}`}
+              style={off ? undefined : { color: colors.wordColor(overall) }}
             >
-              {CONCLUSION_WORD[conclusionKey]}
+              {off ? '未输入' : overall}
             </span>
             <div className="progress" role="status" aria-label="录入进度">
               <b>{filled}</b>

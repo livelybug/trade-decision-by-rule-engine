@@ -194,4 +194,4 @@ npx vitest run <file> -t "R5"                     # single test by name (e.g. th
 - **gen:colors 演示配置集**（`scripts/config-gen-color.test.mjs`）：把五套 `config-gen-color/` 配置集各复制到临时目录、子进程实跑真实脚本（不动仓库文件），断言上文各场景的预期输出与"文件保持原样"；集 1/4/5 剥离 key 证明可离线，集 2/3 调真实 LLM 重问全部 5 词（无 key 时自动跳过）
 - **gen:ui-schemas 演示配置集**（`scripts/config.test.mjs`）：把三套 `config/` 配置集各复制到临时目录、以显式 outDir 子进程实跑真实生成器（不动仓库文件，live `config/out` 断言不变），断言五份产物齐全、三套产物形态互异（平铺/两层/子聚合），且带备份的两套可剥离 key 离线跑完整 gen 链（backup current、文件字节不变）
 - **覆盖回归网 + 引擎 CLI 验收**（`scripts/gen-coverage.test.mjs`，#85）：六套源（live + 三套 config + 两套 e2e）进程内经 buildArtifacts 生成、signal-type 适配回引擎字符串数组形状、满填输入（每叶子取其类型首个非 NA 词）过 `expandRules` 不炸；3-sub-aggregates 另以真实 `cli.js` 子进程复现 #85 手工红测——`形态` 解析为一张派生票（非展平叶子）
-- **组件/逻辑测试**（`src/*.test.jsx`、`src/signal-stats.test.js`）：信号录入表单与统计逻辑
+- **组件/逻辑测试**（`src/*.test.jsx`、`src/signal-progress.test.js`）：信号录入表单、进度统计与引擎横幅（#41）

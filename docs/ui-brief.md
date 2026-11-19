@@ -63,8 +63,8 @@
 ## 6. 视觉与颜色语义
 
 - 颜色只来自配置，CSS/JS 不硬编码任何 信号词→颜色、类别→颜色 或下拉位置→颜色 映射。推导链路：信号词 → 类别（生成物 `spike/config/out/signal-type.json` 的 `{word, class}` 对，由 assign-colors 生成器从 `color.yaml` 词表烘焙）→ 颜色（`spike/config/color.yaml` 各 class 条目），以内联样式写原始 CSS 颜色关键字（red/green/grey/orange；不调 hex、不建 token 字典）。
-- 未知信号词：计票时按 neutral 兜底（多空票统计，signal-stats）；渲染层不着色（resolver 返回空，无硬编码兜底色）。「未输入」是 UI 状态而非类别，保持弱化样式、不进链路。
-- 当前配置集的示例（按四类，非规则）：**红 = long（多 / 不能空），绿 = short（空 / 不能多），灰 = neutral（NA / 临界点提醒，计票兜底），橙 = not-ready（等待 / 未就绪）**；
+- 未知信号词：渲染层不着色（resolver 返回空，无硬编码兜底色）。「未输入」是 UI 状态而非类别，保持弱化样式、不进链路。综合结论自 #41 起由规则引擎 overall 给出（原多空票多数派统计模块 signal-stats 已删）。
+- 当前配置集的示例（按四类，非规则）：**红 = long（多 / 不能空），绿 = short（空 / 不能多），灰 = neutral（NA / 临界点提醒），橙 = not-ready（等待 / 未就绪）**；
 - 结论横幅与行内信号用同一套 类别→颜色 映射，全局一致。
 
 ## 7. 响应式断点要求

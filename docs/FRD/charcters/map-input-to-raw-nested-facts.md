@@ -146,6 +146,6 @@ facts 2（含嵌套 children 与未录入行）：
 
 ## 实现挂点（#21 落地）
 
-* 定义位置：spike/src 下与 signal-stats.js 并列的纯函数模块，`toFacts(formData)`：入参 facts 2，返回 facts 1；无 React 依赖、无副作用，可独立单测
+* 定义位置：spike/src 下的纯函数模块，`toFacts(formData)`：入参 facts 2，返回 facts 1；无 React 依赖、无副作用，可独立单测
 * 调用位置：SignalForm 的 onChange（现 `console.debug('formData', next)` 处）——映射后 `console.debug` facts 1，随表单逐行填写实时更新；受控 / 非受控两种用法不受影响
 
