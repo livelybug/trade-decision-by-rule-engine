@@ -45,3 +45,13 @@ test('empty-string signal is unfilled; missing indicators guard', () => {
   expect(signalStats(flat([''])).filled).toBe(0)
   expect(signalStats({})).toEqual({ total: 0, filled: 0, conclusion: null })
 })
+
+// #82：横幅文案词（做多/做空/观望）不在配置的 signal-type 里 → 兜底 neutral，不计多空票。
+test('banner labels 做多/做空 are not signal words: neutral, not votes', () => {
+  expect(signalStats(flat(['做多']))).toEqual({ total: 1, filled: 1, conclusion: 'neutral' })
+  expect(signalStats(flat(['做空']))).toEqual({ total: 1, filled: 1, conclusion: 'neutral' })
+})
+
+test('not-ready word 未就绪: filled but no vote → neutral', () => {
+  expect(signalStats(flat(['未就绪']))).toEqual({ total: 1, filled: 1, conclusion: 'neutral' })
+})

@@ -1,6 +1,7 @@
 /* ===== 决策规则引擎 · 设计 tokens（Apple 设计语言，对齐 DESIGN.md）。
    单一 Action Blue 交互色；SF Pro Display/Text；无 chrome 阴影/渐变。
-   语义色（多/空/观望）不在 DESIGN.md 词汇表内，属业务语义，保留。 */
+   信号语义色由配置内联下发（#82），不再是 token；--danger 仅作
+   按钮/弹窗 chrome 强调色保留。 */
 :root {
   --canvas: #ffffff;
   --canvas-parchment: #f5f5f7;
@@ -13,9 +14,7 @@
   --primary: #0066cc;
   --primary-focus: #0071e3;
   --on-primary: #ffffff;
-  --c-long: #d70015;
-  --c-short: #007a47;
-  --c-wait: #7a7a7a;
+  --danger: #d70015;
 
   --r-md: 11px;
   --r-lg: 18px;

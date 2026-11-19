@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { SignalForm } from './SignalForm'
 import { signalStats } from './signal-stats'
+import { colors } from './colors'
 import initialFormData from '@config/out/formData.json'
 import './App.css'
 
@@ -20,7 +21,8 @@ const HIT_RULES = [
   },
 ]
 
-// key 同时是 .concl-word 的着色类；off = 尚未录入
+// key 供文案与 className（.concl-word.off 仍是 CSS 态）；颜色由 colors.classColor
+// 内联下发（#82），off = 尚未录入，不着色
 const CONCLUSION_WORD = {
   long: '做多',
   short: '做空',
@@ -47,7 +49,10 @@ function App() {
       <header className="banner">
         <div className="banner-in">
           <div className="concl">
-            <span className={`concl-word ${conclusionKey}`}>
+            <span
+              className={`concl-word ${conclusionKey}`}
+              style={conclusion ? { color: colors.classColor(conclusion) } : undefined}
+            >
               {CONCLUSION_WORD[conclusionKey]}
             </span>
             <div className="progress" role="status" aria-label="录入进度">
