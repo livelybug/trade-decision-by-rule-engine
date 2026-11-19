@@ -103,3 +103,46 @@ test('controlled usage: onChange still debugs mapped facts and forwards formData
   }))
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ indicators: expect.any(Array) }))
 })
+
+// #82：选中值的颜色只来自配置（word → class → color token），由组件内联下发；
+// 不再靠 CSS 按下拉下标着色。DOM option value 仍是 RJSF indexed 下标。
+test('select color from config: t2 多 (index 0) → red', () => {
+  render(<SignalForm />)
+  const select = within(itemFieldset('EMA89 + DKX')).getByRole('combobox')
+  fireEvent.change(select, { target: { value: '0' } })
+  expect(select.style.color).toBe('red')
+})
+
+test('select color from config: t3 临界点提醒 (index 0) → grey, not red', () => {
+  render(<SignalForm />)
+  const select = within(itemFieldset('连续 4 根同向线')).getByRole('combobox')
+  fireEvent.change(select, { target: { value: '0' } })
+  expect(select.style.color).toBe('grey')
+})
+
+test('select color from config: t4 child 不能空 (index 0) → red', () => {
+  render(<SignalForm />)
+  const select = within(itemFieldset('No short fall close to S')).getByRole('combobox')
+  fireEvent.change(select, { target: { value: '0' } })
+  expect(select.style.color).toBe('red')
+})
+
+test('select color from config: t5 等待 (index 1) → orange', () => {
+  render(<SignalForm />)
+  const select = within(itemFieldset('MAs flatten or oscillate no trade')).getByRole('combobox')
+  fireEvent.change(select, { target: { value: '1' } })
+  expect(select.style.color).toBe('orange')
+})
+
+test('select color from config: t6 未就绪 (index 1) → orange', () => {
+  render(<SignalForm />)
+  const select = within(itemFieldset('SL too small')).getByRole('combobox')
+  fireEvent.change(select, { target: { value: '1' } })
+  expect(select.style.color).toBe('orange')
+})
+
+test('empty select carries no inline color', () => {
+  render(<SignalForm />)
+  const select = within(itemFieldset('EMA89 + DKX')).getByRole('combobox')
+  expect(select.style.color).toBe('')
+})

@@ -1,15 +1,6 @@
-const CLASS = {
-  多: 'long',
-  不能空: 'long',
-  做多: 'long',
-  空: 'short',
-  不能多: 'short',
-  做空: 'short',
-  NA: 'neutral',
-  等待: 'neutral',
-  临界点提醒: 'neutral',
-  观望: 'neutral',
-}
+// #82：词 → class 只来自配置：colors.wordClassOf（out/signal-type.json 展平）。
+// 未知词（如横幅文案 做多/做空/观望）兜底 neutral，不计多空票。
+import { colors } from './colors'
 
 export function signalStats(formData) {
   const rows = []
@@ -27,7 +18,7 @@ export function signalStats(formData) {
   for (const { signal } of rows) {
     if (typeof signal === 'string' && signal !== '') {
       filled++
-      const cls = CLASS[signal] ?? 'neutral'
+      const cls = colors.wordClassOf(signal) ?? 'neutral'
       if (cls === 'long') long++
       else if (cls === 'short') short++
     }

@@ -31,9 +31,8 @@
   font: 600 28px/1.1 var(--font-display);
   transition: color var(--t-mid);
 }
-.concl-word.long { color: var(--c-long); }
-.concl-word.short { color: var(--c-short); }
-.concl-word.neutral { color: var(--c-wait); }
+/* #82：结论颜色由 App 按配置（colors.classColor）内联下发；off 是未录入
+   的 UI 态，仍走 CSS 弱化色 */
 .concl-word.off { color: var(--ink-muted-48); }
 .progress {
   display: flex;
@@ -123,10 +122,10 @@
 }
 .btn:hover { background: var(--canvas-parchment); }
 .btn:active { transform: scale(0.96); }
-.btn.danger { color: var(--c-long); }
+.btn.danger { color: var(--danger); }
 .btn.primary {
-  background: var(--c-long);
-  border-color: var(--c-long);
+  background: var(--danger);
+  border-color: var(--danger);
   color: var(--on-primary);
   border-radius: var(--r-pill);
   font-size: 17px;
@@ -246,9 +245,9 @@
   color: var(--ink-muted-48);
 }
 
-/* 信号下拉：药丸形（configurator-option-chip 语法），值着色（红多 / 绿空 /
-   灰中性）。option value 是枚举下标，含义务因类型而异，靠 t{type} 类名区分；
-   空值（value=""）以虚线 + 灰表达。 */
+/* 信号下拉：药丸形（configurator-option-chip 语法）。#82：选中值的颜色由
+   ColorSelectWidget 按配置（word → class → color token）内联 style 下发，
+   CSS 不再按枚举下标/类型写死颜色；空值（未输入）是 UI 态，以虚线 + 灰表达。 */
 .signal-entry .sig {
   flex: none;
   margin-left: auto;
@@ -278,14 +277,6 @@
   color: var(--ink-muted-48);
   border-style: dashed;
   font-weight: 400;
-}
-.signal-entry .t2 select:has(option:checked[value='0']),
-.signal-entry .t4 select:has(option:checked[value='0']) {
-  color: var(--c-long);
-}
-.signal-entry .t2 select:has(option:checked[value='1']),
-.signal-entry .t4 select:has(option:checked[value='1']) {
-  color: var(--c-short);
 }
 
 /* 子行缩进 + 层级竖线 */
@@ -333,13 +324,13 @@
   align-items: center;
   gap: 10px;
 }
-.modal h2 svg { color: var(--c-long); }
+.modal h2 svg { color: var(--danger); }
 .modal p {
   margin: 0;
   color: var(--ink-muted-80);
 }
 .modal b {
-  color: var(--c-long);
+  color: var(--danger);
   font-variant-numeric: tabular-nums;
 }
 .modal-acts {
