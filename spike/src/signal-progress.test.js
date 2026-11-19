@@ -7,8 +7,8 @@ const flat = (signals) => ({
   indicators: signals.map((s, i) => ({ id: i, name: `row ${i}`, signal: s })),
 })
 
-test('initial formData: 12 rows, none filled', () => {
-  expect(signalProgress(initialFormData)).toEqual({ total: 12, filled: 0 })
+test('initial formData: aggregates excluded, 10 fillable rows, none filled', () => {
+  expect(signalProgress(initialFormData)).toEqual({ total: 10, filled: 0 })
 })
 
 test('NA counts as filled', () => {
@@ -18,7 +18,16 @@ test('NA counts as filled', () => {
 test('children count toward total and filled', () => {
   const formData = JSON.parse(JSON.stringify(initialFormData))
   formData.indicators[4].children[0].signal = '多'
-  expect(signalProgress(formData)).toEqual({ total: 12, filled: 1 })
+  expect(signalProgress(formData)).toEqual({ total: 10, filled: 1 })
+})
+
+test('type-1 group rows are excluded but their children count', () => {
+  const formData = {
+    indicators: [
+      { id: 0, type: 1, name: 'group', children: [{ id: 1, name: 'leaf', signal: '多' }] },
+    ],
+  }
+  expect(signalProgress(formData)).toEqual({ total: 1, filled: 1 })
 })
 
 test('empty-string signal is unfilled; missing indicators guard', () => {

@@ -25,16 +25,16 @@ const selectOf = (name) => within(itemFieldset(name)).getByRole('combobox')
 test('banner: progress updates live; conclusion = engine overall (async)', async () => {
   render(<App />)
   const progress = screen.getByRole('status')
-  expect(progress.textContent).toBe('0/ 12')
+  expect(progress.textContent).toBe('0/ 10')
   expect(conclWord('未输入').className).toContain('off')
 
   fireEvent.change(selectOf('EMA89 + DKX'), { target: { value: '0' } }) // 多
-  expect(progress.textContent).toBe('1/ 12')
+  expect(progress.textContent).toBe('1/ 10')
   // 一票 多 未达多数，Forecast 默认投 未就绪 → 橙（not-ready）
   expect((await findConclWord('未就绪')).style.color).toBe('orange')
 
   fireEvent.change(selectOf('HHHL / LHLL'), { target: { value: '1' } }) // 空
-  expect(progress.textContent).toBe('2/ 12')
+  expect(progress.textContent).toBe('2/ 10')
   // 多空各一票仍未达多数 → 未就绪 不变
   expect(conclWord('未就绪').style.color).toBe('orange')
 })
@@ -49,7 +49,7 @@ test('banner color: two 多 reach majority → 多 red', async () => {
 test('banner color: S&R derive casts single 不能多 → green', async () => {
   render(<App />)
   fireEvent.change(selectOf('No short fall close to S'), { target: { value: '1' } }) // 不能多
-  expect(screen.getByRole('status').textContent).toBe('1/ 12')
+  expect(screen.getByRole('status').textContent).toBe('1/ 10')
   expect((await findConclWord('不能多')).style.color).toBe('green')
 })
 
@@ -92,13 +92,13 @@ test('reset: confirm modal states the cost, cancel keeps data, confirm restores 
   fireEvent.click(screen.getByText('取消'))
   expect(screen.queryByText('重置全部信号？')).toBeNull()
   expect(selectOf('EMA89 + DKX').value).toBe('0')
-  expect(screen.getByRole('status').textContent).toBe('1/ 12')
+  expect(screen.getByRole('status').textContent).toBe('1/ 10')
 
   fireEvent.click(screen.getByText('重置'))
   fireEvent.click(screen.getByText('确认重置'))
   expect(screen.queryByText('重置全部信号？')).toBeNull()
   expect(selectOf('EMA89 + DKX').value).toBe('')
-  expect(screen.getByRole('status').textContent).toBe('0/ 12')
+  expect(screen.getByRole('status').textContent).toBe('0/ 10')
   expect(conclWord('未输入')).toBeTruthy()
 })
 
@@ -153,9 +153,8 @@ test('filled fixture: banner word matches the CLI overall for the same form stat
         target: { value: String(words.indexOf(firstNonNA(leaf.type))) },
       })
     }
-    // 组行（S&R / Forecast）无 signal，满填叶子 = 10/12
-    // 组行（S&R / Forecast）无 signal，满填叶子 = 10/12
-    expect(screen.getByRole('status').textContent).toBe('10/ 12')
+    // 组行（S&R / Forecast）不计入 total，满填叶子 = 10/10
+    expect(screen.getByRole('status').textContent).toBe('10/ 10')
     // 横幅最终落定在 CLI 的综合结论词上（未出现即超时失败）
     await findConclWord(cliOverall)
   } finally {
