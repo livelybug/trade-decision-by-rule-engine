@@ -26,14 +26,16 @@ const HIT_RULES = [
   },
 ]
 
-// #41：综合结论 = 引擎对当前表单态的 overall（raw 词：多/空/等待/未就绪…），
+// #41/#42：App 持有整棵引擎树（runEngine 的 tree），同一份状态两处消费——
+// 横幅综合结论 = tree.overall（#41，raw 词：多/空/等待/未就绪…）；聚合行
+// （type 1）只读展示词，SignalForm 内 derivedOf(tree, 行名) 取值（#42）。
 // 表单每次变更异步重跑；signal-type.json 是富形状（{word,class}），runEngine
 // 前经适配器转 string[]。
 const engineSignalTypes = toEngineSignalType(signalTypes)
 
 function App() {
   const [formData, setFormData] = useState(initialFormData)
-  const [overall, setOverall] = useState(null)
+  const [tree, setTree] = useState(null)
   const [rulesOpen, setRulesOpen] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const { total, filled } = signalProgress(formData)
@@ -43,7 +45,7 @@ function App() {
   useEffect(() => {
     let live = true // last-write-wins：变更期间旧 run 的落盘被丢弃
     runEngine(toFacts(formData), rules, engineSignalTypes).then(
-      (r) => live && setOverall(r.overall)
+      (r) => live && setTree(r.tree)
     )
     return () => {
       live = false
@@ -64,9 +66,9 @@ function App() {
           <div className="concl">
             <span
               className={`concl-word${off ? ' off' : ''}`}
-              style={off ? undefined : { color: colors.wordColor(overall) }}
+              style={off ? undefined : { color: colors.wordColor(tree?.overall) }}
             >
-              {off ? '未输入' : overall}
+              {off ? '未输入' : tree?.overall}
             </span>
             <div className="progress" role="status" aria-label="录入进度">
               <b>{filled}</b>
@@ -114,7 +116,7 @@ function App() {
       </header>
 
       <main className="signal-entry">
-        <SignalForm value={formData} onChange={setFormData} />
+        <SignalForm value={formData} onChange={setFormData} tree={tree} />
       </main>
 
       <div className="bottom-acts">

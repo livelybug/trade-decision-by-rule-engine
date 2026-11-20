@@ -1,0 +1,18 @@
+- type: 1
+  signals: []
+  description: 由子指标共同决定
+- type: 2
+  signals: [多, 空, NA, 等待]
+  description: 明确方向性信号
+- type: 3
+  signals: [临界点提醒, NA]
+  description: 提示关键位置或转折可能
+- type: 4
+  signals: [不能空, 不能多, NA, 等待]
+  description: 限制方向性操作
+- type: 5
+  signals: [NA, 等待]
+  description: 仅用于过滤或条件判断
+- type: 6
+  signals: [NA, 未就绪]
+  description: 仅用于过滤或条件判断

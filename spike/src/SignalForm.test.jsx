@@ -3,6 +3,11 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, render, screen, within, fireEvent } from '@testing-library/react'
 import { SignalForm } from './SignalForm'
 import initialFormData from '@config/out/formData.json'
+import { runEngine } from './engine/index.js'
+import { toFacts } from './to-facts.js'
+import { toEngineSignalType } from './engine/signal-type-adapter.js'
+import rules from '@config/out/rules.json'
+import signalTypes from '@config/out/signal-type.json'
 
 afterEach(() => {
   cleanup()
@@ -23,8 +28,10 @@ test('type-2 indicator: dropdown shows Chinese options, empty until touched', ()
   expect(optionLabels(fs)).toEqual(['', '多', '空', 'NA', '等待'])
 })
 
-test('type-1 integrator rows take no signal input: no own combobox', () => {
-  render(<SignalForm />)
+// #42：type-1 聚合行无自身信号输入，信号词是引擎派生只读展示 —— span.rollup
+// 落在该行 fieldset 内（词 → 配置色内联；NA→neutral→grey，未就绪→not-ready→orange）。
+test('type-1 aggregate rows take no signal input: no own combobox, rollup span from tree', () => {
+  render(<SignalForm tree={{ 'S&R(支撑阻力)': 'NA', Forecast: '未就绪' }} />)
   for (const name of ['S&R(支撑阻力)', 'Forecast']) {
     const fs = itemFieldset(name)
     // Comboboxes of nested children (inside _children_ fieldsets) don't count.
@@ -32,7 +39,53 @@ test('type-1 integrator rows take no signal input: no own combobox', () => {
       .queryAllByRole('combobox')
       .filter((s) => !s.closest("fieldset[id*='_children_']"))
     expect(own, name).toHaveLength(0)
+    const span = fs.querySelector('.rollup')
+    expect(span, name).not.toBeNull()
+    expect(span.textContent, name).toBe(name === 'S&R(支撑阻力)' ? 'NA' : '未就绪')
+    expect(span.style.color, name).toBe(name === 'S&R(支撑阻力)' ? 'grey' : 'orange')
   }
+})
+
+test('leaf rows never get a rollup span', () => {
+  render(<SignalForm tree={{ 'S&R(支撑阻力)': 'NA', Forecast: '未就绪', 'EMA89 + DKX': '多' }} />)
+  expect(itemFieldset('EMA89 + DKX').querySelector('.rollup')).toBeNull()
+})
+
+test('no tree: no rollup span anywhere (first engine answer not landed yet)', () => {
+  render(<SignalForm />)
+  expect(document.querySelectorAll('.rollup')).toHaveLength(0)
+})
+
+test('unknown word: span renders uncolored (CSS muted fallback)', () => {
+  render(<SignalForm tree={{ 'S&R(支撑阻力)': '外星词' }} />)
+  const span = itemFieldset('S&R(支撑阻力)').querySelector('.rollup')
+  expect(span.textContent).toBe('外星词')
+  expect(span.style.color).toBe('')
+})
+
+// #42 竞态：S&R 的 不能空/不能多 两条 derive 阈值同为 eq 1，混合录入两条都
+// 命中（同优先级，次序不定）——展示词必是二者之一，绝不第三个词。
+test('race: mixed fill derives one of the two fired words, never a third', async () => {
+  const filled = structuredClone(initialFormData)
+  const sr = filled.indicators.find((row) => row.name === 'S&R(支撑阻力)')
+  sr.children[0].signal = '不能空'
+  sr.children[1].signal = '不能多'
+  const { tree } = await runEngine(toFacts(filled), rules, toEngineSignalType(signalTypes))
+  render(<SignalForm value={filled} tree={tree} />)
+  expect(['不能空', '不能多']).toContain(itemFieldset('S&R(支撑阻力)').querySelector('.rollup').textContent)
+})
+
+// #42 回归：tree 常在挂载后才到（App 的引擎首答是异步的）。Form 内部按
+// deepEquals 复用 registry——模板若闭包 tree 则永远「相等」，旧模板（闭包
+// null）被一直沿用，span 永不出现。模板必须身份稳定、活数据走 formContext。
+test('late tree: spans appear after mount, not only at mount', () => {
+  const { rerender } = render(<SignalForm />)
+  expect(document.querySelectorAll('.rollup')).toHaveLength(0)
+  rerender(<SignalForm tree={{ 'S&R(支撑阻力)': 'NA', Forecast: '未就绪' }} />)
+  expect(itemFieldset('S&R(支撑阻力)').querySelector('.rollup').textContent).toBe('NA')
+  expect(itemFieldset('S&R(支撑阻力)').querySelector('.rollup').style.color).toBe('grey')
+  expect(itemFieldset('Forecast').querySelector('.rollup').textContent).toBe('未就绪')
+  expect(itemFieldset('Forecast').querySelector('.rollup').style.color).toBe('orange')
 })
 
 test('type-5 indicator: only its allowed options render', () => {

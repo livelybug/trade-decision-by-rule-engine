@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import Form from '@rjsf/core'
+import Form, { getDefaultRegistry } from '@rjsf/core'
 import {
   ariaDescribedByIds,
   enumOptionSelectedValue,
@@ -9,11 +9,12 @@ import {
   SelectedOptionDescription,
 } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
-import schema from '@config/out/schema.json'
-import uiSchema from '@config/out/uiSchema.json'
+import configSchema from '@config/out/schema.json'
+import configUiSchema from '@config/out/uiSchema.json'
 import initialFormData from '@config/out/formData.json'
 import { toFacts } from './to-facts'
 import { colors } from './colors'
+import { derivedOf } from './rollup-display'
 
 // #82：按 @rjsf/core 的 SelectWidget 复刻（indexed option value 编解码、
 // default 缺省时的空占位项、selectValue、onBlur/onFocus 解码、
@@ -76,9 +77,42 @@ function ColorSelectWidget({
   )
 }
 
+// #42：type-1 聚合行（indicators 组行）只读展示引擎派生词。默认
+// ObjectFieldTemplate 把 properties.map(p => p.content) 渲进同一 fieldset，
+// 故在其 properties 数组 name 项后插一个合成项（content = span），span 即落
+// 在禁用的 name 输入后、children fieldset 前。非 type-1 项
+// （schema.properties.type.const !== 1：根对象、叶子行、子行）或引擎无此行
+// （derivedOf undefined，含 tree 未落盘）时原样全量委托默认模板，行为零变
+// 化。词色同 #82 只来自配置；未知词不着色（兜底留给 CSS）。
+// 模板必须模块级身份稳定：Form 内部按 deepEquals 复用 registry——闭包了
+// tree 的新模板与旧闭包「深度相等」（闭包无自有属性），registry 会滞留旧
+// 模板（闭包的是 null 的 tree），挂载后才到的 tree 永不生效。故本模板不闭
+// 包 tree、不用 useMemo，活数据走 formContext（registry.formContext.tree 按
+// 值参与比较：tree 值变 → registry 重建、字段随新 formContext 重渲；值同
+// → 沿用旧 registry，正合「词未变」）。
+const DefaultObjectFieldTemplate = getDefaultRegistry().templates.ObjectFieldTemplate
+
+function ObjectFieldTemplate(props) {
+  const word =
+    props.schema?.properties?.type?.const === 1
+      ? derivedOf(props.registry?.formContext?.tree, props.formData?.name)
+      : undefined
+  if (word === undefined) return <DefaultObjectFieldTemplate {...props} />
+  const color = colors.wordColor(word)
+  const withSpan = []
+  for (const p of props.properties) {
+    withSpan.push(p)
+    if (p.name === 'name')
+      withSpan.push({ content: <span className="rollup" style={color ? { color } : undefined}>{word}</span>, name: 'signal-display', hidden: false })
+  }
+  return <DefaultObjectFieldTemplate {...props} properties={withSpan} />
+}
+
 // Controlled when App passes value/onChange (banner/reset need formData);
-// self-contained otherwise (tests render it bare).
-export function SignalForm({ value, onChange }) {
+// self-contained otherwise (tests render it bare). tree = runEngine() 的镜像树
+// （首个答案落盘前为 null）；schema/uiSchema 缺省用 @config 静态导入（夹具
+// 集测试可传自己的）。
+export function SignalForm({ value, onChange, tree, schema = configSchema, uiSchema = configUiSchema }) {
   const [inner, setInner] = useState(initialFormData)
   const formData = value ?? inner
   const setFormData = onChange ?? setInner
@@ -88,7 +122,9 @@ export function SignalForm({ value, onChange }) {
       uiSchema={uiSchema}
       formData={formData}
       validator={validator}
+      formContext={{ tree }}
       widgets={{ SelectWidget: ColorSelectWidget }}
+      templates={{ ObjectFieldTemplate }}
       onChange={({ formData: next }) => {
         console.debug('formData', next)
         console.debug('facts', toFacts(next))
