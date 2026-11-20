@@ -1,0 +1,201 @@
+{
+  "meta": {
+    "title": "npm run e2e 全链路代码地图 · spike 生成→满填→决策（#91）",
+    "h1": "npm run e2e 全链路代码地图",
+    "subtitle": "基线 <b>main @ 6b2a2af</b> · 2026-11-20 · S5 Onboarding，全部为<b>已实现并核对</b>的当前行为 · 色 = 分层：<b>绿</b>=链路脚本 <b>灰</b>=复用引擎/数据 <b>蓝</b>=外部 <b>橙</b>=离线分支 <b>红</b>=fail-closed 门",
+    "stats": [
+      { "num": "3", "lbl": "编排步骤" },
+      { "num": "5", "lbl": "gen JSON 产物" },
+      { "num": "2", "lbl": "演示配置集", "amber": true },
+      { "num": "1", "lbl": "LLM 调用点", "amber": true }
+    ],
+    "project": "trade-decision-by-rule-engine / spike",
+    "docCap": "模块说明 · 绿=链路脚本 橙=路径演示集 灰=复用件 紫=测试（S5 分层语义，均已实现）",
+    "slug": "spike-e2e-91",
+    "welcomeSub": "<b>npm run e2e -- setDir</b>：生成 → 满填 → 决策，一条命令跑通 · 基线 main @ 6b2a2af · 2026-11-20",
+    "welcomeItems": [
+      { "icon": "🧭", "html": "点上方<b>「跟着流程走」</b>导航条，9 站从 npm scripts 入口走到结果树，每站自动定位联动" },
+      { "icon": "🔀", "html": "时序图里的 <b>alt 块</b>就是两条演示路径：2-nested 离线零 API vs 3-sub-aggregates 走 LLM 全量重问" },
+      { "icon": "🔗", "html": "左侧工程树支持<b>搜索过滤</b>；树 / 图 / 右侧说明卡<b>三方点击联动</b>，连线直达" }
+    ]
+  },
+  "tabs": ["over", "seq", "flow"],
+  "over": "flowchart LR\n    classDef newc fill:#e6f6ec,stroke:#17a45f,stroke-width:2px,color:#0b5c3a\n    classDef oldc fill:#f1f3f6,stroke:#9aa3af,stroke-width:1.2px,stroke-dasharray:5 3,color:#5a6068\n    classDef extc fill:#eaf1fe,stroke:#3574f0,stroke-width:1.6px,color:#1c3257\n\n    subgraph SHELL[\"⌨️ 入口层 · npm scripts\"]\n        direction TB\n        PKG[\"📦 package.json<br/>e2e / gen / gen:colors / gen:ui-schemas<br/>predev·prebuild·pretest → gen:ui-schemas（仅 live 集）<br/>无 pree2e\"]\n        E2E[\"▶️ e2e.mjs<br/>三步编排 · 子进程退出码透传<br/>usage: npm run e2e -- setDir\"]\n    end\n    subgraph GENL[\"🧬 生成层 · scripts/（步骤 1：npm run gen）\"]\n        direction TB\n        GENR[\"gen.mjs<br/>串联两步 · 首败即退\"]\n        CLR[\"assign-colors.mjs<br/>fail-closed 校验 → detectDrift 漂移检测<br/>→ makeLlm 全量重问 → 写回\"]\n        UIS[\"gen-ui-schemas.mjs<br/>buildArtifacts 四 YAML → 五份 gen JSON<br/>checkCoverage（#85）\"]\n    end\n    subgraph CFGD[\"📁 配置集 setDir（如 scripts/config/2-nested · 3-sub-aggregates）\"]\n        direction TB\n        ST[\"signal-type.yaml<br/>type → 信号词表\"]\n        IND[\"indicator.yaml<br/>行结构 + 末条 rule: 1 顶层绑定\"]\n        RUL[\"rules.yaml<br/>default / derive / decide\"]\n        CLRJ[\"color.yaml<br/>rubric（class/color/note）+ 词表\"]\n        BK[\"color.backup.json<br/>漂移检测快照（rubric 镜像 + 分配）\"]\n        ENV[\"spike/.env<br/>LLM_API_KEY 等手工 parseEnv 加载\"]\n    end\n    subgraph OUTD[\"📦 产物 setDir/out/（已 gitignore）\"]\n        direction TB\n        FIVE[\"五份 gen JSON<br/>schema · uiSchema · formData<br/>rules · signal-type\"]\n        RES[\"result.json<br/>决策结果树（捕获的 stdout 落盘）\"]\n    end\n    subgraph DECL[\"⚖️ 决策层 · src/（步骤 2 满填 + 步骤 3 决策）\"]\n        direction TB\n        FILL[\"满填（e2e.mjs 内联）<br/>每叶子 signal = 词表首个非 NA 词\"]\n        CLIF[\"cli-form.js<br/>argv 三必填 · 进程内跑引擎\"]\n        TF[\"to-facts.js toFacts()<br/>formData → signals 按名键控<br/>空/NA 叶子 → {} 弃权\"]\n        STA[\"signal-type-adapter.js toEngineSignalType()<br/>{word,class} → word（剥 class）\"]\n        ENG[\"engine/index.js<br/>expandRules + runEngine<br/>signal-tally 计票 → overall\"]\n        ECLIC[\"engine/cli.js<br/>引擎原始 CLI · 对照（可选参 · debug 落盘）\"]\n    end\n    LLM[(\"☁️ DeepSeek API<br/>OpenAI 兼容 · LLM_BASE_URL 可换供应商\")]\n    JRE[(\"🧮 json-rules-engine ^7.3.1<br/>priority 分桶条件执行\")]\n\n    PKG --> E2E\n    E2E -->|\"spawnSync npm run gen\"| GENR\n    GENR --> CLR\n    GENR --> UIS\n    ST -.-> CLR\n    CLRJ -.-> CLR\n    BK -.-> CLR\n    ST -.-> UIS\n    IND -.-> UIS\n    RUL -.-> UIS\n    CLRJ -.-> UIS\n    ENV -.->|\"key 仅在 makeLlm 加载\"| CLR\n    CLR -.->|\"漂移时全量重问（集 3 路径）\"| LLM\n    LLM -.->|\"word→class JSON 应答\"| CLR\n    CLR -->|\"canonical 重写\"| CLRJ\n    CLR -->|\"字节变化才写\"| BK\n    UIS --> FIVE\n    E2E --> FILL\n    FIVE --> FILL\n    FILL -->|\"写回 formData.json\"| FIVE\n    E2E -->|\"spawnSync node\"| CLIF\n    FIVE -.-> CLIF\n    CLIF --> TF\n    CLIF --> STA\n    TF --> ENG\n    STA --> ENG\n    ENG --> JRE\n    ENG -.->|\"{tree, events, overall}\"| CLIF\n    CLIF -.->|\"stdout = 结果树 JSON\"| E2E\n    E2E -->|\"result.json\"| RES\n\n    class PKG,E2E,GENR,CLR,UIS,FILL,CLIF,TF,STA newc\n    class ST,IND,RUL,CLRJ,BK,ENV,FIVE,RES,ENG,ECLIC oldc\n    class LLM,JRE extc",
+  "seq": "sequenceDiagram\n    autonumber\n    participant U as 开发者（shell）\n    participant E2E as e2e.mjs\n    participant GEN as gen.mjs\n    participant CLR as assign-colors.mjs\n    participant LLM as DeepSeek API\n    participant UIS as gen-ui-schemas.mjs\n    participant CLIF as cli-form.js\n    participant ENG as engine/index.js\n\n    U->>E2E: npm run e2e -- setDir（须在 spike/ 下执行）\n    Note over E2E: 缺参 → usage 一行 + exit 1\n    E2E->>GEN: spawnSync npm run gen -- setDir setDir/out\n    GEN->>CLR: node assign-colors.mjs setDir\n    Note over CLR: ① fail-closed 校验先行（词表/信号词重复 → exit 1）\n    Note over CLR: ② detectDrift：CHECK1 rubric 深比较 + CHECK2 词表集合相等\n    alt 备份当前（如 2-nested：零 API、可离线）\n        CLR-->>GEN: colors: assigned 0 new word(s), pruned 0 stale word(s)\n        CLR-->>GEN: colors: backup current（文件字节不变）\n    else 备份漂移 / 缺失（如 3-sub-aggregates）\n        CLR->>CLR: makeLlm：spike/.env 加载 key（真实 env 优先）\n        CLR->>LLM: 全量重问（单条 rubric prompt · temperature 0）\n        LLM-->>CLR: word→class JSON 应答（只认问过的词 + 已有类）\n        Note over CLR: 词表清空后按应答重建\n        CLR-->>GEN: colors: regenerated N word(s) under current rubric\n        CLR-->>GEN: colors: backup written / refreshed\n    end\n    Note over CLR: color.yaml / color.backup.json 留盘（有意不自动还原）\n    GEN->>UIS: node gen-ui-schemas.mjs setDir setDir/out\n    Note over UIS: buildArtifacts 装配 + checkCoverage（#85 缺词 → exit 1）\n    UIS-->>GEN: wrote schema.json, uiSchema.json, formData.json, rules.json, signal-type.json\n    GEN-->>E2E: 退出码 0（首败即退）\n    E2E->>E2E: 满填：每叶子 signal = 该类型词表首个非 NA 词，写回 formData.json\n    E2E->>CLIF: spawnSync node src/cli-form.js（formData / rules / signal-type 三参）\n    CLIF->>CLIF: toFacts()（空/NA 叶子 → {} 弃权）+ toEngineSignalType()（剥 class）\n    CLIF->>ENG: runEngine(facts, rules, signalTypes)\n    ENG->>ENG: expandRules：规则树 × 输入共走 → 节点表 + tally key\n    ENG->>ENG: priority 分桶自底向上：derive 票写回 名-signal fact\n    ENG->>ENG: top decide 计票 → overall（无命中回落 default）\n    ENG-->>CLIF: {tree, events, overall}\n    CLIF-->>E2E: stdout = 结果树 JSON\n    E2E->>E2E: result.json ← 捕获的 stdout（原样透传打印）\n    E2E-->>U: 退出码 0 = 跑通（工作流 runner，无内容断言）",
+  "flow": "flowchart TB\n    classDef newc fill:#e6f6ec,stroke:#17a45f,stroke-width:2px,color:#0b5c3a\n    classDef oldc fill:#f1f3f6,stroke:#9aa3af,stroke-width:1.2px,stroke-dasharray:5 3,color:#5a6068\n    classDef extc fill:#eaf1fe,stroke:#3574f0,stroke-width:1.6px,color:#1c3257\n    classDef warnc fill:#fff4e0,stroke:#e6a23c,stroke-width:1.6px,color:#7a4101\n    classDef errc fill:#fdecec,stroke:#e5484d,stroke-width:1.8px,color:#b3232a\n\n    START([\"npm run e2e -- setDir（在 spike/ 下）\"])\n    ARG{\"argv 给了 setDir ?\"}\n    USAGE[\"usage: npm run e2e -- setDir<br/>exit 1\"]\n    GENSP[\"spawnSync npm run gen（步骤 1）\"]\n\n    subgraph COLORG[\"assign-colors.mjs 内部（gen:colors）\"]\n        direction TB\n        VAL{\"fail-closed 校验<br/>键合法？color.yaml 词表无重复？<br/>signal-type.yaml 同 type 无重复？（#72）\"}\n        DUP[\"duplicate word 多 in color class long<br/>duplicate signal word 多 for signal type 2<br/>exit 1（写入之前，文件不动）\"]\n        DRIFT{\"detectDrift 漂移检测<br/>CHECK1 rubric 全等（含顺序，剥 words）<br/>CHECK2 词表与词并集集合相等\"}\n        KEY{\"LLM_API_KEY / DEEPSEEK_API_KEY 存在？\"}\n        NOKEY[\"no LLM API key: set DEEPSEEK_API_KEY …<br/>exit 1\"]\n        ASK[\"makeLlm → DeepSeek API<br/>单条 rubric prompt · temperature 0\"]\n        ANSV{\"应答合法？只问过的词<br/>只认 color.yaml 已有类\"}\n        BADANS[\"LLM answered / gave no class …<br/>exit 1（任何写入之前）\"]\n        ZERO[\"零 API 调用 · 离线通过<br/>assigned 0 new word(s), pruned 0 stale word(s)<br/>colors: backup current\"]\n        WRITE[\"写回 color.yaml（canonical 字节）<br/>color.backup.json 仅字节变化才写\"]\n        BKT[\"三态输出：backup written / refreshed / current\"]\n    end\n\n    subgraph UIG[\"gen-ui-schemas.mjs 内部（gen:ui-schemas）\"]\n        direction TB\n        ASM[\"buildArtifacts 装配五份 gen JSON<br/>（allowed-set 校验保持优先）\"]\n        COV{\"checkCoverage（#85）<br/>聚合 derive+default ⊇ 子树叶并集？<br/>top decide+default ⊇ 全树叶并集？（NA 豁免）\"}\n        COVE[\"rule N (indicator …) cannot produce 词<br/>rule 1 (top) cannot produce 词<br/>exit 1\"]\n        WROTE[\"wrote schema.json, … to outDir<br/>五份 JSON 落盘\"]\n    end\n\n    FILLQ{\"满填：每个叶子的类型<br/>词表存在非 NA 词？\"}\n    NOFILL[\"leaf … has no non-NA word<br/>未捕获 throw → exit 1\"]\n    FULLF[\"满填 formData.json 写回<br/>signal = 首个非 NA 词\"]\n    DEC[\"cli-form.js → runEngine<br/>signal-tally 计票 → top decide\"]\n    OK([\"退出码 0 · result.json 落盘<br/>打印结果树\"])\n\n    START --> ARG\n    ARG -->|\"否\"| USAGE\n    ARG -->|\"是\"| GENSP\n    GENSP --> VAL\n    VAL -->|\"不合法\"| DUP\n    VAL -->|\"合法\"| DRIFT\n    DRIFT -->|\"未漂移（集 2 路径）\"| ZERO\n    DRIFT -->|\"漂移 / 无备份（集 3 路径）\"| KEY\n    KEY -->|\"无\"| NOKEY\n    KEY -->|\"有\"| ASK\n    ASK --> ANSV\n    ANSV -->|\"非法\"| BADANS\n    ANSV -->|\"合法\"| WRITE\n    ZERO --> WRITE\n    WRITE --> BKT\n    BKT --> ASM\n    ASM --> COV\n    COV -->|\"缺词\"| COVE\n    COV -->|\"覆盖\"| WROTE\n    WROTE --> FILLQ\n    FILLQ -->|\"无\"| NOFILL\n    FILLQ -->|\"有\"| FULLF\n    FULLF --> DEC\n    DEC --> OK\n\n    class START,GENSP,WRITE,BKT,ASM,WROTE,FULLF,DEC newc\n    class VAL,DRIFT,COV,FILLQ,ARG,ANSV,KEY oldc\n    class ZERO warnc\n    class ASK extc\n    class USAGE,DUP,NOKEY,BADANS,COVE,NOFILL errc",
+  "tree": [
+    { "t": "module", "n": "spike · npm run e2e 全链路（#91）", "children": [
+      { "t": "pkg", "n": "scripts · 编排与生成链", "children": [
+        { "t": "class", "n": "e2e.mjs", "b": "new", "doc": "e2e", "kw": ["e2e.mjs"], "children": [
+          { "t": "method", "n": "main()：三步编排，子进程退出码透传", "doc": "e2e", "kw": ["三步编排"] },
+          { "t": "method", "n": "满填：首个非 NA 词写回 formData.json", "doc": "e2e", "kw": ["满填", "非 NA"] }
+        ] },
+        { "t": "class", "n": "gen.mjs", "b": "new", "doc": "gen", "kw": ["gen.mjs"] },
+        { "t": "class", "n": "assign-colors.mjs", "b": "new", "doc": "colors", "kw": ["assign-colors.mjs"], "children": [
+          { "t": "method", "n": "runAssignColors()：校验→漂移→重问→写回", "doc": "colors", "kw": ["写回"] },
+          { "t": "method", "n": "detectDrift()：CHECK1 rubric + CHECK2 词表", "doc": "colors", "kw": ["detectDrift"] },
+          { "t": "method", "n": "makeLlm()：.env 加载 + 懒加载 openai", "doc": "colors", "kw": ["makeLlm"] }
+        ] },
+        { "t": "class", "n": "gen-ui-schemas.mjs", "b": "new", "doc": "uis", "kw": ["gen-ui-schemas.mjs"], "children": [
+          { "t": "method", "n": "buildArtifacts()：四 YAML → 五份 gen JSON", "doc": "uis", "kw": ["buildArtifacts"] },
+          { "t": "method", "n": "checkCoverage()：#85 覆盖门（NA 豁免）", "doc": "cov", "kw": ["checkCoverage"] }
+        ] },
+        { "t": "class", "n": "gen-coverage.test.mjs 等（回归网）", "b": "old", "doc": "tests", "kw": ["满填"] }
+      ] },
+      { "t": "pkg", "n": "src · 决策层", "children": [
+        { "t": "class", "n": "cli-form.js", "b": "new", "doc": "clif", "kw": ["cli-form.js"] },
+        { "t": "class", "n": "to-facts.js", "b": "new", "doc": "tf", "kw": ["toFacts"] },
+        { "t": "pkg", "n": "src/engine", "children": [
+          { "t": "class", "n": "index.js", "b": "old", "doc": "eng", "kw": ["engine/index.js"], "children": [
+            { "t": "method", "n": "runEngine()：expandRules + runExpanded", "doc": "eng", "kw": ["runEngine"] },
+            { "t": "method", "n": "expandRules()：规则树 × 输入共走", "doc": "eng", "kw": ["expandRules"] },
+            { "t": "method", "n": "registerTallyFact()：signal-tally 计票", "doc": "eng", "kw": ["signal-tally"] }
+          ] },
+          { "t": "class", "n": "signal-type-adapter.js", "b": "old", "doc": "sta", "kw": ["toEngineSignalType"] },
+          { "t": "class", "n": "cli.js（引擎原始 CLI · 对照）", "b": "old", "doc": "clif", "kw": ["引擎原始 CLI"] }
+        ] }
+      ] },
+      { "t": "pkg", "n": "配置集（YAML 四件套 + 备份）", "children": [
+        { "t": "class", "n": "signal-type.yaml", "b": "old", "doc": "yaml", "kw": ["signal-type.yaml"] },
+        { "t": "class", "n": "indicator.yaml", "b": "old", "doc": "yaml", "kw": ["indicator.yaml"] },
+        { "t": "class", "n": "rules.yaml", "b": "old", "doc": "yaml", "kw": ["rules.yaml"] },
+        { "t": "class", "n": "color.yaml", "b": "old", "doc": "yaml", "kw": ["color.yaml"] },
+        { "t": "class", "n": "color.backup.json", "b": "old", "doc": "yaml", "kw": ["color.backup.json"] },
+        { "t": "pkg", "n": "scripts/config/2-nested（两层 · 备份当前）", "children": [
+          { "t": "class", "n": "离线路径：零 API 调用", "b": "old", "doc": "set2", "kw": ["2-nested", "零 API"] }
+        ] },
+        { "t": "pkg", "n": "scripts/config/3-sub-aggregates（三层 · 无备份）", "children": [
+          { "t": "class", "n": "LLM 路径：全量重问需 key", "b": "old", "doc": "set3", "kw": ["3-sub-aggregates", "regenerated"] }
+        ] },
+        { "t": "class", "n": "spike/.env（LLM key）", "b": "old", "doc": "env", "kw": [".env"] },
+        { "t": "class", "n": "setDir/out/（五 JSON + result.json）", "b": "old", "doc": "out", "kw": ["result.json", "五份 gen JSON"] }
+      ] },
+      { "t": "class", "n": "package.json（npm scripts）", "b": "new", "doc": "pkg", "kw": ["package.json"] }
+    ] }
+  ],
+  "docs": [
+    {
+      "id": "e2e",
+      "b": "新增",
+      "t": "e2e.mjs — 三步编排器（#91 入口）",
+      "f": "spike/scripts/e2e.mjs · 66 行 · 已实现",
+      "body": "<ul><li><b>一条命令三步</b>：① spawnSync <code>npm run gen -- setDir setDir/out</code>；② 进程内满填；③ spawnSync <code>node src/cli-form.js out/{formData,rules,signal-type}.json</code>。</li><li><b>退出码语义</b>：缺参 → usage + exit 1；子步骤非 0 <b>原样透传</b>；满填遇全 NA 词表 throw（<code>leaf … has no non-NA word</code>）。退出码 0 = 跑通，<b>无内容断言</b>——是工作流 runner 不是测试。</li><li><b>满填规则</b>：每叶子 <code>signal = wordsByType.get(row.type) 的首个非 NA 词</code>，递归跳过 children 组，原地写回 out/formData.json（与 gen-coverage.test.mjs 同一条约定）。</li><li><b>stdout 捕获</b>：cli-form 的 stdout 被 pipe 捕获，e2e 自己再打印并<b>原样写入 out/result.json</b>。</li><li><b>坑</b>：setDir/outDir 相对 CWD，<b>必须在 spike/ 下执行</b>；cli-form.js 路径则按脚本自身位置解析（CWD 无关）。</li></ul>"
+    },
+    {
+      "id": "gen",
+      "b": "新增",
+      "t": "gen.mjs — 两步串联",
+      "f": "spike/scripts/gen.mjs · 23 行",
+      "body": "<ul><li>spawnSync <b>同一 node 二进制</b>顺序跑 assign-colors.mjs（只收 sourceDir）→ gen-ui-schemas.mjs（sourceDir + outDir），stdio inherit。</li><li><b>首败即退</b>：任一步 status 非 0 即以该退出码退出。</li><li>不加载 .env（那是 assign-colors 内部 makeLlm 的事）；无任何导出，纯脚本。</li></ul>"
+    },
+    {
+      "id": "colors",
+      "b": "新增",
+      "t": "assign-colors.mjs — 漂移检测 + 全仓库唯一 LLM 调用点",
+      "f": "spike/scripts/assign-colors.mjs · 327 行",
+      "body": "<ul><li><b>fail-closed 先行</b>：任何 LLM 调用与写入之前校验键合法与重复（<code>duplicate word 多 in color class long</code> / <code>duplicate signal word 多 for signal type 2</code>，#72；跨 type 重复合法）。</li><li><b>漂移检测两把尺</b>：CHECK1 rubric <b>深比较</b>（class/color/note，含顺序，剥离 words）；CHECK2 词表与词并集<b>集合相等</b>（todo=0 且 stale=0）。备份缺失/损坏也算漂移。</li><li><b>漂移即全量</b>：词表清空、todo=全部词、单条 rubric prompt 重问（temperature 0）；应答只认<b>问过的词</b>与 <b>color.yaml 已有类</b>，否则报错退出。</li><li><b>makeLlm</b>：手工 parseEnv 读 spike/.env（真实 env 优先）；openai SDK <b>懒 import</b>——无漂移路径零加载、零 API、可离线无 key。</li><li><b>写回</b>：color.yaml 走 canonical 格式（手写与脚本字节一致）；backup 仅<b>字节变化</b>才写，输出 written / refreshed / current 三态。</li></ul>"
+    },
+    {
+      "id": "uis",
+      "b": "新增",
+      "t": "gen-ui-schemas.mjs — buildArtifacts 五产物装配",
+      "f": "spike/scripts/gen-ui-schemas.mjs · 465 行",
+      "body": "<ul><li><b>五份 gen JSON</b>：schema（RJSF，<code>const</code> 锁 id/type/name，signal=类型词表 enum）/ uiSchema（隐藏 id/type、锁 name、signal 下拉）/ formData（叶子 <code>{id,type,name}</code>，<b>刻意不含 signal</b>）/ rules（<code>{indicators,top}</code>，子聚合内嵌 indicators）/ signal-type（<code>{type,signals:[{word,class}]}</code> 顺序保持）。</li><li><b>校验顺序</b>：splitTopBinding（indicator.yaml 末条必须 <code>rule: 1</code>）→ 各键检查 → ruleEntry allowed-set → <b>装配后再跑 checkCoverage</b>——allowed-set 报错保持优先（#85 设计）。</li><li><b>离线确定性</b>：从不读 color.backup.json、从不调 LLM。</li><li>通过时一行 <code>wrote schema.json, … to outDir</code>。</li></ul>"
+    },
+    {
+      "id": "cov",
+      "b": "新增",
+      "t": "checkCoverage — 覆盖门（#85，fail-closed）",
+      "f": "gen-ui-schemas.mjs L293-321 · leafTypeUnion 按 type 递归",
+      "body": "<ul><li>每个聚合可产出集 = <code>default ∪ derive 信号</code>，必须 ⊇ 其子树<b>叶类型递归并集</b>；top（rule 1）= default ∪ decide 必须 ⊇ 全树叶并集。</li><li><b>NA 豁免（#86）</b>：不适用不是票，NA 从缺失词中剔除。</li><li>两种报错形态：<code>rule N (indicator …) cannot produce 词（derive + default must cover every leaf word beneath）</code> / <code>rule 1 (top) cannot produce 词（decide + default …）</code>。</li><li>叶并集<b>按 type 查表</b>递归（不读 rule 内容，ADR 0001）。</li></ul>"
+    },
+    {
+      "id": "clif",
+      "b": "新增",
+      "t": "cli-form.js — 决策 CLI 壳（与 engine/cli.js 对照）",
+      "f": "spike/src/cli-form.js · 23 行",
+      "body": "<ul><li>argv 三参<b>均必填</b>（formData / rules / signal-type），缺任一 → usage + exit 1。</li><li>进程内组合：<code>runEngine(toFacts(formData), rules, toEngineSignalType(signalTypes))</code>，打印 <code>JSON.stringify(tree)</code>，<b>不写盘</b>。</li><li>对照 <code>engine/cli.js</code>：三参<b>全可选</b>（回落内置 defaultInput / 相邻 default 规则 / live signal-type）、吃引擎形状 input.json、会 dump rules-expanded.json 调试。</li></ul>"
+    },
+    {
+      "id": "tf",
+      "b": "新增",
+      "t": "to-facts.js — formData → 引擎 facts",
+      "f": "spike/src/to-facts.js · 22 行",
+      "body": "<ul><li>行按 <code>row.name</code> 键控；组（type:1）的 children <b>直接挂组键下</b>，组自身 type 丢弃。</li><li>填写叶 → <code>{signal, type}</code>；空串或 NA → <code>{}</code>（键保留、不投票）——NA 是映射器唯一硬编码字面量。</li><li>输出 <code>{signals: {指标名: …}}</code>：facts 键是<b>指标名</b>而非类型号。</li></ul>"
+    },
+    {
+      "id": "sta",
+      "b": "新增",
+      "t": "signal-type-adapter.js — 富形状 → 引擎形状",
+      "f": "spike/src/engine/signal-type-adapter.js · 8 行",
+      "body": "<ul><li><code>[{type, signals:(string|{word,class})[]}]</code> → <code>[{type, signals:[string]}]</code>：取 word、<b>剥 class</b>、顺序保持、不改输入。</li><li>零依赖、浏览器安全；class/颜色只活在 UI 侧（colors.js），<b>引擎与结果树全程 class 盲</b>。</li></ul>"
+    },
+    {
+      "id": "eng",
+      "b": "复用",
+      "t": "engine/index.js — 规则引擎核心（e2e 链复用的既有件）",
+      "f": "spike/src/engine/index.js · expandRules L52-198 · runEngine L312",
+      "body": "<ul><li><b>expandRules</b>：reduced 规则树 × userInput 共走，三类源（直接叶 <code>$.signals.名.signal</code> / 无名子组展平 / 具名子聚合<b>唯一派生票</b>），fail-fast 校验枚举与优先级（<code>priority = rule.priority ?? depth*100</code>，深者先跑）。</li><li><b>signal-tally fact</b>：tally key 全部清零后按源计票（<code>{cache:true}</code> 同源共享）；子聚合经 success handler 写回 <code>名-signal</code> fact 供父级读——<b>自底向上聚合一票</b>。</li><li><b>top decide</b>：全部票入 top tally，命中分支发 trade 事件，无命中回落 default。</li><li><b>结果树</b>：按指标名镜像嵌套，值是<b>裸信号词串</b>（无 name/word/class 字段）；<code>overall = trade 动作 ?? default</code>。</li></ul>"
+    },
+    {
+      "id": "set2",
+      "b": "调整",
+      "t": "2-nested — 两层嵌套演示集（离线路径）",
+      "f": "spike/scripts/config/2-nested · 备份当前",
+      "body": "<ul><li>位置聚合（derive）+ 顶层 decide；schema 深度 2，rules.json 首次出现聚合条目。</li><li>备份与 rubric/词表一致 → <code>npm run e2e</code> 全程<b>零 API 调用、无 key 可离线</b>；color.yaml 字节不变。</li><li>可见输出：<code>colors: assigned 0 new word(s), pruned 0 stale word(s)</code> + <code>colors: backup current</code>。</li></ul>"
+    },
+    {
+      "id": "set3",
+      "b": "调整",
+      "t": "3-sub-aggregates — 子聚合三层演示集（LLM 路径）",
+      "f": "spike/scripts/config/3-sub-aggregates · 无备份",
+      "body": "<ul><li>波段 → 形态（子聚合）→ 叶子三层；rules.json 里<b>波段条目内嵌</b> <code>indicators: [形态]</code>。</li><li>无备份 → 全量重问（需 LLM_API_KEY，spike/.env 自动加载）；改写 color.yaml、生成未跟踪 color.backup.json。</li><li><b>还原</b>（自 spike/）：<code>git checkout -- scripts/config/3-sub-aggregates/ &amp;&amp; rm -f scripts/config/3-sub-aggregates/color.backup.json</code>；out/ 已 gitignore 免还原。</li></ul>"
+    },
+    {
+      "id": "yaml",
+      "b": "复用",
+      "t": "YAML 四件套 + 备份 — 配置集源数据",
+      "f": "spike/scripts/config/{1-flat,2-nested,3-sub-aggregates} 与 spike/config（live）",
+      "body": "<ul><li><b>signal-type.yaml</b>：type → 信号词表（词可跨 type 重复，同 type 列表内重复才报错）。</li><li><b>indicator.yaml</b>：行结构（id/type/name/note/children）+ <code>rule: N</code> 绑定，末条必须 rule: 1；<b>rules.yaml</b>：每规则 default/derive/decide。</li><li><b>color.yaml</b>：人写 rubric（class/color/note）+ 脚本管的词表；<b>color.backup.json</b>：rubric 镜像 + 词表/分配快照，任一漂移即触发全量重问。</li><li>live 集 spike/config 由 predev/prebuild/pretest 自动再生成 out/。</li></ul>"
+    },
+    {
+      "id": "out",
+      "b": "复用",
+      "t": "setDir/out/ — 产物目录",
+      "f": "各配置集内 out/ · 已 gitignore",
+      "body": "<ul><li>五份 gen JSON + <code>result.json</code>；formData.json 会被满填步骤<b>原地改写</b>。</li><li>坏了删掉重跑任一 gen 命令即还原；<b>没有</b> out/input.json / signal-type.engine.json——facts 转换在 cli-form 进程内完成。</li><li><b>color.backup.json 不在 out/</b>——写在 color.yaml 旁边（配置集目录内）。</li></ul>"
+    },
+    {
+      "id": "env",
+      "b": "复用",
+      "t": "spike/.env — LLM key 与供应商开关",
+      "f": "spike/.env（模板 .env.example）",
+      "body": "<ul><li><code>LLM_API_KEY / LLM_BASE_URL / LLM_MODEL</code>；备选 key 名 <code>DEEPSEEK_API_KEY</code>。</li><li>仅 assign-colors.mjs 的 makeLlm 加载（node:util parseEnv 手工实现）；<b>真实环境变量优先于文件</b>。</li><li>默认：baseURL <code>https://api.deepseek.com</code> · model <code>deepseek-flash</code>；e2e.mjs 本身<b>不碰 .env</b>。</li></ul>"
+    },
+    {
+      "id": "pkg",
+      "b": "新增",
+      "t": "package.json — npm scripts 入口",
+      "f": "spike/package.json L6-19",
+      "body": "<ul><li><code>e2e → node scripts/e2e.mjs</code>；<code>gen → gen.mjs</code>；<code>gen:colors / gen:ui-schemas</code> 单步入口。</li><li><code>predev / prebuild / pretest → npm run gen:ui-schemas</code>：只再生成 <b>live 的 spike/config/out</b>。</li><li><b>没有 pree2e</b>：e2e 的 gen 全链由 e2e.mjs 自己显式 spawn。</li><li>相关依赖：json-rules-engine ^7.3.1、js-yaml（dependencies）；openai ^7.38.0 是 devDependency（懒加载，无漂移不触发）。</li></ul>"
+    },
+    {
+      "id": "tests",
+      "b": "测试",
+      "t": "回归网 — 六套源满填过引擎",
+      "f": "spike/scripts/gen-coverage.test.mjs · config.test.mjs 等",
+      "body": "<ul><li><b>gen-coverage.test.mjs</b>：live + 三套 config + 两套 e2e 共六套源，满填（同一条首个非 NA 词规则）过 <code>expandRules</code> 不炸；3-sub-aggregates 另以真实 cli.js 子进程复现 #85 手工红测（形态 = 派生票非展平叶子）。</li><li><b>config.test.mjs</b>：三套配置集复制到临时目录实跑生成器（不动仓库文件）。</li><li>e2e 本身是<b>跑通器不是测试套件</b>——内容断言在单测里。</li></ul>"
+    }
+  ],
+  "tour": [
+    { "tab": "over", "tree": null, "sl": "全景鸟瞰", "title": "第 1 站 · 全景鸟瞰", "text": "这是 <b>npm run e2e -- setDir</b>（#91）的地图：入口层（npm scripts）→ 生成层（gen 两步）→ 配置集 YAML → out/ 产物 → 决策层（满填 + cli-form + 引擎）。本图为 <b>S5 Onboarding</b>：全部是已实现并核对的当前行为；颜色按分层——<b>绿</b>=链路脚本、<b>灰</b>=复用引擎/数据、<b>蓝</b>=外部依赖、<b>橙</b>=离线分支、<b>红</b>=fail-closed 门（流程页）。" },
+    { "tab": "over", "tree": "package.json", "sl": "入口与脚本", "title": "第 2 站 · 入口：npm scripts", "text": "package.json 里 e2e/gen/gen:colors/gen:ui-schemas 四个入口；predev/prebuild/pretest 只再生成 live 集，<b>没有 pree2e</b>——e2e 的 gen 全链是 e2e.mjs 自己显式 spawn 的子进程，这也是它能对任意配置集目录工作的原因。" },
+    { "tab": "seq", "tree": "e2e.mjs", "sl": "一次运行", "title": "第 3 站 · 时序：一次完整运行", "text": "切到时序图：三步链路 = gen 子进程（退出码透传）→ 进程内满填 → cli-form 子进程（stdout 捕获）。注意中间的 <b>alt 块</b>——同一个 gen:colors 步骤，2-nested 走零 API 离线分支，3-sub-aggregates 走 LLM 全量重问分支。" },
+    { "tab": "flow", "tree": "assign-colors.mjs", "sl": "漂移与门", "title": "第 4 站 · gen:colors：fail-closed 门 + 漂移检测", "text": "流程图里红色的都是<b>门</b>：词表重复（#72）、无 key、LLM 坏应答，全部在任何写入之前 exit 1。漂移检测两把尺：CHECK1 rubric 深比较、CHECK2 词表集合相等；橙色 ZERO 节点 = 备份当前的零 API 离线通过路径。" },
+    { "tab": "over", "tree": "gen-ui-schemas.mjs", "sl": "五产物装配", "title": "第 5 站 · gen:ui-schemas：五份 JSON 装配", "text": "buildArtifacts 把四份 YAML 装配成五份产物：RJSF 三件套（schema/uiSchema/formData，叶子刻意不含 signal）+ 引擎可执行的 rules.json + 带展示类别的 signal-type.json。离线确定性，从不读备份、从不调 LLM。" },
+    { "tab": "flow", "tree": "checkCoverage", "sl": "覆盖门 #85", "title": "第 6 站 · checkCoverage：覆盖门（#85）", "text": "装配之后再跑覆盖检查（allowed-set 报错保持优先）：每个聚合的 derive+default 必须 ⊇ 子树叶类型并集，top 的 decide+default ⊇ 全树叶并集，<b>NA 豁免</b>（不适用不是票，#86）。缺一个词整次生成 exit 1。" },
+    { "tab": "over", "tree": "index.js", "sl": "决策引擎", "title": "第 7 站 · 决策：满填 → cli-form → 引擎", "text": "满填给每个叶子填首个非 NA 词；cli-form 用 toFacts（空/NA → {} 弃权）+ toEngineSignalType（剥 class）喂 runEngine。引擎 signal-tally 计票、优先级分桶<b>自底向上</b>聚合成派生票，top decide 出 overall（无命中回落 default）。引擎全程 class 盲，结果树是名→裸信号词串。" },
+    { "tab": "over", "tree": "3-sub-aggregates", "sl": "两套演示集", "title": "第 8 站 · 两个演示集：离线 vs LLM", "text": "2-nested 备份当前：全程零 API、color.yaml 字节不变，适合离线跑通；3-sub-aggregates 无备份：触发 LLM 全量重问（key 从 spike/.env 加载），跑完会改写 color.yaml 并生成 color.backup.json——还原命令见右侧说明卡。out/ 已 gitignore，永不需还原。" },
+    { "tab": "over", "tree": null, "sl": "自由探索", "title": "🎉 导览完成 · 动手验证", "text": "自由探索：树 / 图 / 说明卡三方点击联动。动手对比：在 spike/ 下分别跑 <code>npm run e2e -- scripts/config/2-nested</code>（看 backup current）与 <code>npm run e2e -- scripts/config/3-sub-aggregates</code>（看 regenerated），再打开各自 out/result.json 对照第 7 站的结果树形状。导览可从顶栏「🧭 跟流程走一遍」重新开始。" }
+  ]
+}

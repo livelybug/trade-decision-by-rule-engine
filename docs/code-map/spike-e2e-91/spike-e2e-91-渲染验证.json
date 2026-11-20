@@ -1,0 +1,67 @@
+{
+  "success": true,
+  "input": "/Users/cathy/Documents/src/quant/trade-decision-by-rule-engine/docs/code-map/spike-e2e-91/spike-e2e-91.html",
+  "tabs": [
+    "over",
+    "seq",
+    "flow"
+  ],
+  "viewport": {
+    "width": 1920,
+    "height": 1200
+  },
+  "checks": [
+    "mermaid-real-render",
+    "welcome-dismissed",
+    "panels-populated",
+    "tab-switching",
+    "three-panel-linkage",
+    "scroll-follow-redraw",
+    "doc-filter",
+    "tree-search",
+    "tour-walk",
+    "offline-and-no-errors",
+    "svg-export"
+  ],
+  "files": [
+    "spike-e2e-91-联动预览.png",
+    "spike-e2e-91-over.svg",
+    "spike-e2e-91-seq.svg",
+    "spike-e2e-91-flow.svg",
+    "spike-e2e-91-全景.png"
+  ],
+  "svgSizes": [
+    {
+      "tab": "over",
+      "w": 1062,
+      "h": 380
+    },
+    {
+      "tab": "seq",
+      "w": 0,
+      "h": 0
+    },
+    {
+      "tab": "flow",
+      "w": 0,
+      "h": 0
+    }
+  ],
+  "counts": {
+    "tree": 37,
+    "docs": 16,
+    "rail": 9
+  },
+  "linkage": {
+    "node": true,
+    "wires": 2,
+    "doc": true
+  },
+  "scrollFollow": {
+    "docs": true,
+    "tree": "dispatch-ok"
+  },
+  "tourStops": 9,
+  "externalRequests": [],
+  "runtimeErrors": []
+}
