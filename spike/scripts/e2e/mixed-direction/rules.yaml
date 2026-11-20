@@ -1,0 +1,19 @@
+# #42 混合方向夹具：允许集 = 参与计票指标的叶子类型递归并集（ADR 0001），
+# 两规则同为 t2 并集 {多, 空, 等待}（NA 豁免，#86）。
+- rule: 1                        # 顶层综合：仅 方向 的一张派生票参与
+  default: 等待
+  decide:
+    - signal: 多
+      when:
+        - { signal: 多,   operator: greaterThanInclusive, value: 2 }
+        - { signal: 等待, operator: equal, value: 0 }
+    - signal: 空                  # 对称
+      when:
+        - { signal: 空,   operator: greaterThanInclusive, value: 2 }
+        - { signal: 等待, operator: equal, value: 0 }
+- rule: 2                        # 方向：快线/慢线/摆动（t2）三票 gte ≥2 成向
+  default: 等待                  # 无 derive 命中（含对立票凑不齐 2 票同向）→ 等待
+  derive:
+    - { signal: 多, operator: greaterThanInclusive, value: 2 }
+    - { signal: 空, operator: greaterThanInclusive, value: 2 }
+  # {多:2, 空:1} 时 多 derive 顶着对立票命中——混合方向下聚合行展示引擎词

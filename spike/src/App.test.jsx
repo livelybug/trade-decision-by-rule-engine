@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import { afterEach, expect, test } from 'vitest'
 import { cleanup, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import App from './App'
+import { derivedOf } from './rollup-display'
 import initialFormData from '@config/out/formData.json'
 import signalTypes from '@config/out/signal-type.json'
 
@@ -57,6 +58,25 @@ test('banner color: lone 临界点提醒 propagates to overall → grey', async 
   render(<App />)
   fireEvent.change(selectOf('连续 4 根同向线'), { target: { value: '0' } }) // 临界点提醒
   expect((await findConclWord('临界点提醒')).style.color).toBe('grey')
+})
+
+// #42：聚合行（type 1）展示词随子行变更实时联动——词 = derivedOf(tree, 行名)，
+// 色同走 word → class → color 配置链（不能多 → short → green；未就绪 →
+// not-ready → orange）。不先断言 span 缺席：引擎首答在途是竞态，无树的确定
+// 性用例由 SignalForm.test.jsx 覆盖。
+test('aggregate rows update live as children change (#42)', async () => {
+  render(<App />)
+  fireEvent.change(selectOf('No short fall close to S'), { target: { value: '1' } }) // 不能多
+  const sr = await within(itemFieldset('S&R(支撑阻力)')).findByText('不能多', {
+    selector: '.rollup',
+  })
+  expect(sr.style.color).toBe('green')
+
+  fireEvent.change(selectOf('SL too small'), { target: { value: '1' } }) // 未就绪
+  const forecast = await within(itemFieldset('Forecast')).findByText('未就绪', {
+    selector: '.rollup',
+  })
+  expect(forecast.style.color).toBe('orange')
 })
 
 // filled === 0 → 未输入（灰，UI 态）显式覆盖引擎默认：空表跑引擎会答
@@ -157,6 +177,41 @@ test('filled fixture: banner word matches the CLI overall for the same form stat
     expect(screen.getByRole('status').textContent).toBe('10/ 10')
     // 横幅最终落定在 CLI 的综合结论词上（未出现即超时失败）
     await findConclWord(cliOverall)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+// #42 验收：满填夹具下，UI 聚合行（S&R / Forecast）展示词 === CLI 路径（同一
+// 夹具过 cli-form.js 子进程）tree 的对应词（derivedOf 取值，不硬编码）。
+test('filled fixture: aggregate spans match the CLI tree for the same form state (#42)', async () => {
+  const filled = structuredClone(initialFormData)
+  for (const leaf of leavesOf(filled.indicators)) leaf.signal = firstNonNA(leaf.type)
+
+  const tmp = mkdtempSync(join(tmpdir(), 'app42-'))
+  try {
+    const tmpFilled = join(tmp, 'formData.json')
+    writeFileSync(tmpFilled, JSON.stringify(filled, null, 2) + '\n')
+    const { stdout } = await run(
+      process.execPath,
+      ['src/cli-form.js', tmpFilled, 'config/out/rules.json', 'config/out/signal-type.json'],
+      { cwd: dir('..') }
+    )
+    const cliTree = JSON.parse(stdout)
+
+    render(<App />)
+    for (const leaf of leavesOf(initialFormData.indicators)) {
+      const words = wordsByType.get(leaf.type)
+      fireEvent.change(selectOf(leaf.name), {
+        target: { value: String(words.indexOf(firstNonNA(leaf.type))) },
+      })
+    }
+    // 聚合词最终落定在 CLI 树的对应词上（未出现即超时失败）
+    for (const name of ['S&R(支撑阻力)', 'Forecast']) {
+      await within(itemFieldset(name)).findByText(derivedOf(cliTree, name), {
+        selector: '.rollup',
+      })
+    }
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }

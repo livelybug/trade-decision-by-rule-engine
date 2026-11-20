@@ -279,6 +279,27 @@
   font-weight: 400;
 }
 
+/* #42：聚合行（type 1）引擎派生词只读药丸——与 .sig 同设计语言；实线描边 +
+   无指针表达只读（区别于可交互下拉）。词色由 SignalForm 按配置（wordColor）
+   内联下发，CSS 弱化色是未落盘（首答在途）时的兜底（同未输入）。 */
+.signal-entry .rollup {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 9em;
+  height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--hairline);
+  border-radius: var(--r-pill);
+  background: var(--canvas);
+  font: 600 14px/1 var(--font-body);
+  letter-spacing: -0.224px;
+  cursor: default;
+  color: var(--ink-muted-48);
+}
+
 /* 子行缩进 + 层级竖线 */
 .signal-entry fieldset[id*='_children_'] {
   margin-left: calc(var(--sp-4) + 12px);
