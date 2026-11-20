@@ -289,9 +289,13 @@ export async function runExpanded(config, userInput) {
   buildRules(engine, config)
   const { events, almanac } = await engine.run({ userInput })   // ← run() 按顶层 key 注册 fact，须带花括号
   // 嵌套镜像：direct 仍是标量；聚合 → 无子节点标量，有子节点
-  // {signal: 票, <已列名子节点>: 递归}（未声明嵌套的配置输出与两层版逐字节相同）
+  // {signal: 票, <已列名子节点>: 递归}（未声明嵌套的配置输出与两层版逐字节相同）。
+  // #99：聚合子树无已填叶子（无输入）→ 该聚合树值空白（undefined，JSON 省略键，
+  // 同未填 direct 行的既有形态）；有输入而未派生才回落 default。纯展示取值规则：
+  // 无输入子聚合运行时仍投 default 票，决策面（tally/overall）不变。
   const byName = new Map(config.nodes.map(n => [n.name, n]))
   async function render(node) {
+    if (!flattenSignals(await almanac.factValue('userInput', null, node.path)).length) return undefined
     let signal
     try { signal = await almanac.factValue(`${node.name}-signal`) }
     catch { signal = node.default }              // 未派生 → 默认值（构造时已必填）

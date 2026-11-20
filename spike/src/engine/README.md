@@ -156,8 +156,9 @@ If the depth ordering broke, the child refs would fall back to `wait`,
 **6. `pairings/6/` — `input-nested-missing.json` + `rules-nested.json` +
 `signal-type-legacy.json`** (the rules list `range`
 under `boll` but the input omits it: the node is kept, its tally is all zeros, no
-derive rule fires, and it degrades to its `default` — both as `boll`'s vote and in
-the output):
+derive rule fires, and it still casts its `wait` `default` as `boll`'s vote — but
+since #99 an omitted subtree holds no filled leaf, so `range` renders blank (key
+omitted, same visible form as an unfilled direct row)):
 
 ```json
 {
@@ -165,8 +166,7 @@ the output):
   "rsi": "long",
   "boll": {
     "signal": "long",
-    "speed": "long",
-    "range": "wait"
+    "speed": "long"
   },
   "vol": "long",
   "overall": "long"
@@ -176,18 +176,17 @@ the output):
 **7. `pairings/7/` — `input-rsi-long.json` + `rules-nested.json` +
 `signal-type-legacy.json`**
 (the rules declare `boll` sub-aggregates `speed`/`range` that this flat input
-lacks, so both degrade to `wait` votes, while the unnamed leaves
-`upper`/`mid`/`lower` still count individually: boll tally `{long: 2, wait: 3}`
-→ long; all four indicators agree → overall long):
+lacks, so both still cast their `wait` `default` votes — but since #99 the
+absent subtrees hold no filled leaf and render blank (keys omitted) — while the
+unnamed leaves `upper`/`mid`/`lower` still count individually: boll tally
+`{long: 2, wait: 3}` → long; all four indicators agree → overall long):
 
 ```json
 {
   "macd": "long",
   "rsi": "long",
   "boll": {
-    "signal": "long",
-    "speed": "wait",
-    "range": "wait"
+    "signal": "long"
   },
   "vol": "long",
   "overall": "long"
@@ -245,7 +244,13 @@ inputs carry no `NA` leaves — 不适用 is not a vote, the mapper drops its
 signal (node key kept, same shape as unfilled), so a wholly-不适用 group
 keeps only empty `children` and casts just its
 `default` (S&R `NA` = abstention; Forecast `未就绪` = fail-closed display, no
-longer a veto word). One command,
+longer a veto word). Since #99 such an input-less subtree (empty `children`,
+`{}`, or wholly absent) also renders blank — key omitted, same visible form as
+an unfilled direct row; the `default` votes but never displays, so those rows
+vanish from the scenario trees: majority and no-hit drop both `S&R(支撑阻力)`
+and `Forecast`, wait-veto / no-long / no-short / sr-double drop `Forecast`
+(S&R's children are filled there), and not-ready drops `S&R(支撑阻力)`
+(Forecast's 未就绪 child is filled). One command,
 reproducible as-is (from this directory, `spike/src/engine/`):
 
 ```bash
@@ -411,8 +416,14 @@ as a fact, hence the braces — then renders a nested mirror of the rule tree:
 aggregates read `<name>-signal` (falling back to their `default`); an aggregate
 with named children renders `{signal, <child>: recursive}` instead of a scalar;
 directs read their path; and `overall` is the fired `trade` event's action or
-`top.default`. The result is `{ tree, events, overall }`. `cli.js` resolves the
-three argv files (defaults: built-in input, `default/rules.json` /
+`top.default`. #99: an aggregate whose input subtree holds no filled leaf (a
+leaf = an object with a string `signal` — `{children:{}}`, `{}`, or a wholly
+absent subtree) renders `undefined`, so JSON.stringify omits the key — the same
+visible form as an unfilled direct row; `default` remains the fallback only
+when input exists but no derive fired. Display-only: an input-less
+sub-aggregate still casts its `default` vote into its parent's tally, and
+`top`/`overall` are untouched. The result is `{ tree, events, overall }`.
+`cli.js` resolves the three argv files (defaults: built-in input, `default/rules.json` /
 `default/signal-type.json` next to the script), dumps the expanded node table,
 and prints the tree.
 
@@ -464,8 +475,8 @@ At startup `index.js` expands this into the full config:
   run for debugging
 
 So adding a plain indicator to an input file needs no rule change — it just joins the
-vote. An aggregate listed in the rules but missing from the input degrades to its
-`default`.
+vote. An aggregate listed in the rules but missing from the input renders blank
+(key omitted, #99) — it still casts its `default` vote.
 
 Keep each node's `derive[]` thresholds mutually exclusive (at most one fires per
 tally): rules in the same priority bucket evaluate in parallel, so two firing

@@ -8,7 +8,9 @@
 // （未就绪仍不否决已成多数，#86 决策 a——多数场景 Forecast 未就绪 照常 多）。NA =
 // 不适用不是票（#86）：样例输入不再携带 NA 叶子，聚合空 children（整组不适用）只投
 // default；未填行 = {}（#86 mapper 未填形态）：零票，空枚举经宽门并入全枚举并集
-// ——input-not-ready 的 连续 4 根同向线 即其钉（树中省略该行）。期望输出与
+// ——input-not-ready 的 连续 4 根同向线 即其钉。#99 起无输入聚合（空 children /
+// {} / 子树缺席）树值空白（键省略，同未填 direct 行），default 仅入计票不进树
+// ——majority 的 S&R+Forecast、not-ready 的 S&R 即其钉。期望输出与
 // README「Generated rules.json verification（issue #18）」同步维护；一条命令的复现
 // 方式亦记录在该节。指标行序 = indicator.yaml 序（直接指标先、聚合后）。
 import { execFile } from 'node:child_process'
@@ -24,23 +26,23 @@ const GEN_RULES = '../../config/out/rules.json'   // 生成物原件，单一事
 const cases = [
   ['多数决：2多1空 → 多（≥2 容忍 1 票反向）', 'input-majority.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '多', '连续 4 根同向线': '临界点提醒', 'Dows 123': '空',
-      'S&R(支撑阻力)': 'NA', 'Forecast': '未就绪', 'overall': '多' }],
+      'overall': '多' }],
   ['任何等待一票否决：t5 等待 + S&R 一致等待 → 综合 等待', 'input-wait-veto.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '多', '连续 4 根同向线': '临界点提醒', 'Dows 123': '空',
       'MAs flatten or oscillate no trade': '等待',
-      'S&R(支撑阻力)': '等待', 'Forecast': '未就绪', 'overall': '等待' }],
+      'S&R(支撑阻力)': '等待', 'overall': '等待' }],
   ['S&R 否决升为结论：不能多 → 2多多数被否 → 综合 不能多', 'input-no-long.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '多', '连续 4 根同向线': '临界点提醒', 'Dows 123': '空',
-      'S&R(支撑阻力)': '不能多', 'Forecast': '未就绪', 'overall': '不能多' }],
+      'S&R(支撑阻力)': '不能多', 'overall': '不能多' }],
   ['S&R 否决升为结论：不能空 → 2空多数被否 → 综合 不能空', 'input-no-short.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '空', '连续 4 根同向线': '临界点提醒', 'Dows 123': '空',
-      'S&R(支撑阻力)': '不能空', 'Forecast': '未就绪', 'overall': '不能空' }],
+      'S&R(支撑阻力)': '不能空', 'overall': '不能空' }],
   ['无多数 + Forecast 未就绪 → 综合 未就绪（#85）', 'input-not-ready.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '空',
-      'S&R(支撑阻力)': 'NA', 'Forecast': '未就绪', 'overall': '未就绪' }],
+      'Forecast': '未就绪', 'overall': '未就绪' }],
   ['无方向无否决 → 临界点提醒 信息性结论（1多1空 均无多数）', 'input-no-hit.json',
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '空', '连续 4 根同向线': '临界点提醒',
-      'S&R(支撑阻力)': 'NA', 'Forecast': '未就绪', 'overall': '临界点提醒' }],
+      'overall': '临界点提醒' }],
 ]
 for (const [name, input, expected] of cases) {
   test(`生成的 rules.json：${name}`, async () => {
@@ -66,5 +68,5 @@ test('生成的 rules.json：S&R 双触发 → 否决升为结论，综合 = 竞
   tree.overall = '不能空|不能多'
   expect(tree).toEqual(
     { 'EMA89 + DKX': '多', 'HHHL / LHLL': '空', '连续 4 根同向线': '临界点提醒',
-      'S&R(支撑阻力)': '不能空|不能多', 'Forecast': '未就绪', 'overall': '不能空|不能多' })
+      'S&R(支撑阻力)': '不能空|不能多', 'overall': '不能空|不能多' })
 })

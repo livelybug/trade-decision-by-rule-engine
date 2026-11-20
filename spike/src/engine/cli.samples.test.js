@@ -24,9 +24,9 @@ const cases = [
   ['case 5：input-nested-timing-probe + rules-nested', ['pairings/5/input-nested-timing-probe.json', 'pairings/5/rules-nested.json', 'pairings/5/signal-type-legacy.json'],
     { macd: 'wait', rsi: 'wait', boll: { signal: 'long', speed: 'long', range: 'long' }, vol: 'long', overall: 'long' }],
   ['case 6：input-nested-missing + rules-nested', ['pairings/6/input-nested-missing.json', 'pairings/6/rules-nested.json', 'pairings/6/signal-type-legacy.json'],
-    { macd: 'long', rsi: 'long', boll: { signal: 'long', speed: 'long', range: 'wait' }, vol: 'long', overall: 'long' }],
+    { macd: 'long', rsi: 'long', boll: { signal: 'long', speed: 'long' }, vol: 'long', overall: 'long' }],  // range 子树缺席 → 空白（#99，此前 default wait）
   ['case 7：input-rsi-long + rules-nested', ['pairings/7/input-rsi-long.json', 'pairings/7/rules-nested.json', 'pairings/7/signal-type-legacy.json'],
-    { macd: 'long', rsi: 'long', boll: { signal: 'long', speed: 'wait', range: 'wait' }, vol: 'long', overall: 'long' }],
+    { macd: 'long', rsi: 'long', boll: { signal: 'long' }, vol: 'long', overall: 'long' }],  // speed/range 子树缺席 → 空白（#99，此前 default wait×2）
   ['case 8：sample_config/3', ['sample_config/3/input.json', 'sample_config/3/rules.json', 'sample_config/3/signal-type.json'],
     { macd: 'long', rsi: 'long', mom: { signal: 'long', trend: 'long', momentum: 'wait' }, overall: 'long' }],
   ['case 9：sample_config/4', ['sample_config/4/input.json', 'sample_config/4/rules.json', 'sample_config/4/signal-type.json'],

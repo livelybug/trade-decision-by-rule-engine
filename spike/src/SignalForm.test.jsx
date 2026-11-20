@@ -88,6 +88,22 @@ test('late tree: spans appear after mount, not only at mount', () => {
   expect(itemFieldset('Forecast').querySelector('.rollup').style.color).toBe('orange')
 })
 
+// #99：聚合子树无已填叶子 → 引擎树值 undefined → 行空白（无 span，非 default
+// 词）；填一条子行后该聚合照常出派生词，未填的聚合（Forecast）同屏仍空白。
+test('no-input aggregate (#99): blank row, no span; filled aggregate shows its word', async () => {
+  const pristine = await runEngine(toFacts(initialFormData), rules, toEngineSignalType(signalTypes))
+  const { rerender } = render(<SignalForm value={initialFormData} tree={pristine.tree} />)
+  expect(document.querySelectorAll('.rollup')).toHaveLength(0)
+
+  const filled = structuredClone(initialFormData)
+  const sr = filled.indicators.find((row) => row.name === 'S&R(支撑阻力)')
+  sr.children[0].signal = '不能空'
+  const reran = await runEngine(toFacts(filled), rules, toEngineSignalType(signalTypes))
+  rerender(<SignalForm value={filled} tree={reran.tree} />)
+  expect(itemFieldset('S&R(支撑阻力)').querySelector('.rollup').textContent).toBe('不能空')
+  expect(itemFieldset('Forecast').querySelector('.rollup')).toBeNull()
+})
+
 test('type-5 indicator: only its allowed options render', () => {
   render(<SignalForm />)
   expect(optionLabels(itemFieldset('MAs flatten or oscillate no trade'))).toEqual([

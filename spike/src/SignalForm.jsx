@@ -82,8 +82,8 @@ function ColorSelectWidget({
 // 故在其 properties 数组 name 项后插一个合成项（content = span），span 即落
 // 在禁用的 name 输入后、children fieldset 前。非 type-1 项
 // （schema.properties.type.const !== 1：根对象、叶子行、子行）或引擎无此行
-// （derivedOf undefined，含 tree 未落盘）时原样全量委托默认模板，行为零变
-// 化。词色同 #82 只来自配置；未知词不着色（兜底留给 CSS）。
+// （derivedOf undefined，含 tree 未落盘、#99 无输入聚合的空白树值）时原样
+// 全量委托默认模板，行为零变化。词色同 #82 只来自配置；未知词不着色（兜底留给 CSS）。
 // 模板必须模块级身份稳定：Form 内部按 deepEquals 复用 registry——闭包了
 // tree 的新模板与旧闭包「深度相等」（闭包无自有属性），registry 会滞留旧
 // 模板（闭包的是 null 的 tree），挂载后才到的 tree 永不生效。故本模板不闭

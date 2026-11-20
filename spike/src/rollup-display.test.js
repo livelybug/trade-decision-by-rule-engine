@@ -22,6 +22,12 @@ test('row absent from the tree → undefined', () => {
   expect(derivedOf({ Forecast: '未就绪' }, 'S&R(支撑阻力)')).toBeUndefined()
 })
 
+// #99：无输入聚合是树里值 undefined 的键（引擎 render 直接落 undefined；过
+// JSON 则省略键，同上例形态）→ 空白。
+test('no-input aggregate (#99): key present with value undefined → undefined', () => {
+  expect(derivedOf({ 'S&R(支撑阻力)': undefined, Forecast: '未就绪' }, 'S&R(支撑阻力)')).toBeUndefined()
+})
+
 test('no tree yet (first engine answer in flight) → undefined', () => {
   expect(derivedOf(null, 'Forecast')).toBeUndefined()
 })

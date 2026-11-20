@@ -78,6 +78,38 @@ test('runEngine：默认三件套 → {tree, events, overall}；无 trade 命中
   expect(events).toEqual([{ type: 'derived', params: { indicator: 'boll', signal: '多' } }])  // 仅 boll 派生票；vol 降级 default
 })
 
+// #99：聚合无输入（子树无已填叶子，含 #86 mapper 的 {} / {children:{}} 形态）→
+// 树中该聚合值空白（undefined，JSON 省略），不再回落节点 default；有输入而派生
+// 未命中仍回落 default（miss-with-input 语义不变，见上 vol 用例）。纯展示取值
+// 规则：决策面不动（缺席子聚合照投 default 票，下有专钉）。
+test('runEngine：聚合无输入 → 树值空白（#99）', async () => {
+  const input = { signals: { ...defaultInput.signals, vol: {} } }  // vol 子树未填（mapper {} 形态）
+  const { tree, overall } = await runEngine(input, read('default/rules.json'), read('default/signal-type.json'))
+  expect(tree.vol).toBeUndefined()                 // 无输入 → 空白（此前 = default 等待）
+  expect(tree.boll).toBe('多')                     // 有输入照常派生
+  expect(overall).toBe('等待')                     // 与三件套默认输入一致（投票专钉见下）
+})
+
+// #99 决策面专钉：无输入子聚合运行时仍投 default 票。decide 等待≥1 仅凭缺席
+// 子聚合 a 的 default 票命中（若缺席子树不投票 → 回落 top.default 多）；a 的
+// derive 只为把 多 并入 top 计票键（空子树宽门下合法），零票永不自燃。
+test('runEngine：无输入子聚合运行时仍投 default 票，决策面不变（#99）', async () => {
+  const rules = { indicators: [{ name: 'a', default: '等待',
+      derive: [{ signal: '多', operator: 'greaterThanInclusive', value: 1 }] }],
+    top: { default: '多', decide: [{ signal: '等待',
+      when: [{ signal: '等待', operator: 'greaterThanInclusive', value: 1 }] }] } }
+  const { tree, overall } = await runEngine({ signals: {} }, rules, read('default/signal-type.json'))
+  expect(tree.a).toBeUndefined()                   // 无输入 → 树值空白
+  expect(overall).toBe('等待')                     // 但 default 票照投：decide 命中
+})
+
+test('runEngine：嵌套子聚合无输入 → 子键空白，父聚合照常渲染派生（#99）', async () => {
+  const d = 'pairings/6/'
+  const { tree } = await runEngine(read(`${d}input-nested-missing.json`), read(`${d}rules-nested.json`), read(`${d}signal-type-legacy.json`))
+  expect(tree.boll).toEqual({ signal: 'long', speed: 'long' })  // toEqual 视 undefined 值键为缺席
+  expect(tree.boll.range).toBeUndefined()          // range 子树整体缺席 → 空白（此前 = default wait）
+})
+
 test('runEngine：sample_config/3 → trade 事件入 events，overall = 综合结论', async () => {
   const d = 'sample_config/3/'
   const { tree, events, overall } = await runEngine(read(`${d}input.json`), read(`${d}rules.json`), read(`${d}signal-type.json`))
