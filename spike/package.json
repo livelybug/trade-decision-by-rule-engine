@@ -13,6 +13,7 @@
     "gen": "node scripts/gen.mjs",
     "gen:colors": "node scripts/assign-colors.mjs",
     "gen:ui-schemas": "node scripts/gen-ui-schemas.mjs",
+    "gen:dispatch_indicator_values": "node scripts/gen-dispatch-indicator-values.mjs",
     "e2e": "node scripts/e2e.mjs",
     "pretest": "npm run gen:ui-schemas",
     "test": "vitest run"
