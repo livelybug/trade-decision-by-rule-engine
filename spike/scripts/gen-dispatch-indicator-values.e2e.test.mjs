@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -34,20 +34,41 @@ const valuesByName = (text) => {
   return map
 }
 
-const clearOutputs = () => {
-  for (const [, dir] of SETS) rmSync(join(dir, OUTPUT), { force: true })
-}
+test('no-arg run fails with usage requiring <sourceDir>', () => {
+  const res = spawnSync(process.execPath, [script], { encoding: 'utf8' })
+  expect(res.status).toBe(1)
+  expect(res.stderr.trim()).toBe('usage: npm run gen:dispatch_indicator_values -- <sourceDir>')
+  expect(res.stdout).toBe('')
+})
 
-test('single [sourceDir] run writes only that set', () => {
-  clearOutputs()
+test('each of the 7 sets in a tmp copy writes exactly that set, idempotently', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'gen-dispatch-values-'))
-  const sourceDir = join(tmp, 'set')
-  cpSync(dirUrl('./config/2-nested'), sourceDir, { recursive: true })
   try {
-    const before = readdirSync(sourceDir).sort()
-    execFileSync(process.execPath, [script, sourceDir], { encoding: 'utf8' })
-    expect(readdirSync(sourceDir).sort()).toEqual([...before, OUTPUT].sort())
-    expect(readFileSync(join(sourceDir, OUTPUT), 'utf8')).toBe(`- name: 趋势
+    const copies = SETS.map(([name, realDir]) => {
+      const dir = join(tmp, name)
+      cpSync(realDir, dir, { recursive: true })
+      return { name, dir, before: readdirSync(dir).sort() }
+    })
+
+    // First run writes exactly its own set; the other copies stay untouched.
+    const [firstSet, ...rest] = copies
+    execFileSync(process.execPath, [script, firstSet.dir], { encoding: 'utf8' })
+    expect(existsSync(join(firstSet.dir, OUTPUT))).toBe(true)
+    for (const { name, dir } of rest) {
+      expect(existsSync(join(dir, OUTPUT)), name).toBe(false)
+    }
+    for (const { dir } of rest) {
+      execFileSync(process.execPath, [script, dir], { encoding: 'utf8' })
+    }
+    for (const { name, dir, before } of copies) {
+      expect(existsSync(join(dir, OUTPUT)), name).toBe(true)
+      expect(readdirSync(dir).sort(), name).toEqual([...before, OUTPUT].sort())
+    }
+
+    const first = {}
+    for (const { name, dir } of copies) first[name] = readFileSync(join(dir, OUTPUT), 'utf8')
+
+    expect(first['2-nested']).toBe(`- name: 趋势
   type: 2
   values: [多, 空, NA]
 - name: 连续同向线
@@ -67,23 +88,7 @@ test('single [sourceDir] run writes only that set', () => {
 - rule: 1
   values: [多, 空, NA, 临界点提醒, 等待]
 `)
-    for (const [name, dir] of SETS) {
-      expect(existsSync(join(dir, OUTPUT)), name).toBe(false)
-    }
-  } finally {
-    rmSync(tmp, { recursive: true, force: true })
-  }
-})
 
-test('no-arg run regenerates all 7 sets, idempotently', () => {
-  clearOutputs()
-  try {
-    execFileSync(process.execPath, [script], { encoding: 'utf8' })
-    const first = {}
-    for (const [name, dir] of SETS) {
-      expect(existsSync(join(dir, OUTPUT)), name).toBe(true)
-      first[name] = readFileSync(join(dir, OUTPUT), 'utf8')
-    }
     const live = valuesByName(first.live)
     expect(live['EMA89 + DKX']).toEqual(['多', '空', 'NA', '等待'])
     expect(live['S&R(支撑阻力)']).toEqual(['不能空', '不能多', 'NA', '等待'])
@@ -114,18 +119,18 @@ test('no-arg run regenerates all 7 sets, idempotently', () => {
     expect(mixed['<top>']).toEqual(['多', '空', 'NA', '等待'])
 
     // Top binding stays minimal: only rule: 1 + values.
-    for (const [name, dir] of SETS) {
+    for (const { name, dir } of copies) {
       const rows = load(readFileSync(join(dir, OUTPUT), 'utf8'))
       const top = rows.at(-1)
       expect(Object.keys(top), name).toEqual(['rule', 'values'])
       expect(top.rule, name).toBe(1)
     }
 
-    execFileSync(process.execPath, [script], { encoding: 'utf8' })
-    for (const [name, dir] of SETS) {
+    for (const { name, dir } of copies) {
+      execFileSync(process.execPath, [script, dir], { encoding: 'utf8' })
       expect(readFileSync(join(dir, OUTPUT), 'utf8'), name).toBe(first[name])
     }
   } finally {
-    clearOutputs()
+    rmSync(tmp, { recursive: true, force: true })
   }
 })

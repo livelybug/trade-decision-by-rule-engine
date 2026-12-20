@@ -16,10 +16,8 @@ dist-ssr
 scripts/config/*/out/
 scripts/e2e/*/out/
 
-# Per-set indicator.values.yaml (#101): untracked, always regenerated
-scripts/config/*/indicator.values.yaml
-scripts/e2e/*/indicator.values.yaml
-config/indicator.values.yaml
+# indicator.values.yaml (#101): bare pattern matches at any depth, always regenerated
+indicator.values.yaml
 
 # The live 配置集's regen product (#92): untracked, predev/prebuild/pretest regen
 config/out/
