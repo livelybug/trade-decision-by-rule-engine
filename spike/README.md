@@ -155,6 +155,28 @@ npm run gen:ui-schemas                                    # live（spike/config 
 
 通过时各打印一行 `wrote schema.json, … to <outDir>`；想亲见报错，临时删掉任一 rules.yaml 的覆盖性 derive/分支再跑（还原：`git checkout -- <该配置集目录>`）。检查器单测（缺失词报错、NA 豁免、报错优先级）在 `scripts/gen-ui-schemas.test.mjs` 的 coverage 块；六套源满填输入过引擎 `expandRules` 的回归网在 `scripts/gen-coverage.test.mjs`。
 
+### gen:dispatch_indicator_values：派发用的 indicator.values.yaml（#101，独立命令）
+
+`gen:dispatch_indicator_values` 读一个配置集的 `indicator.yaml` 与 `signal-type.yaml`，在 `indicator.yaml` 旁边写出 `indicator.values.yaml`。文件里每一行（叶子、聚合、顶层 `rule: 1` 绑定）都列出它能取的全部信号词。
+
+- **叶子行**：原样取其 type 的信号词表（含 NA）。
+- **聚合行与顶层绑定**：取子树叶类型的递归并集（深度优先、按首次出现排序、去重）。
+- **校验**：复用 `gen-ui-schemas` 的同一组检查，报错文字一致；任一不通过即退出码 1。
+
+```bash
+cd spike
+npm run gen:dispatch_indicator_values -- <sourceDir>
+npm run gen:dispatch_indicator_values -- scripts/config/2-nested   # 写入 scripts/config/2-nested/indicator.values.yaml
+```
+
+- `<sourceDir>` 必填，一次只处理一个配置集目录。
+- 缺参数时，stderr 打印一行 usage 并退出码 1：
+  ```
+  usage: npm run gen:dispatch_indicator_values -- <sourceDir>
+  ```
+- **独立命令**：不接入 `predev` / `prebuild` / `pretest`，也不在 `npm run gen` 里串联。`npm test`、`npm run dev`、`npm run build` 都不会生成它，需要时手动跑。
+- **产物不入库**：`spike/.gitignore` 用单行 `indicator.values.yaml` 忽略任意层级的同名文件（无斜杠的模式匹配所有深度），因此 live `config/` 与各配置集目录下的产物都不被 git 跟踪。
+
 ## e2e：一条命令跑通 生成 → 满填 → 决策（#91）
 
 不碰 UI、不写测试代码，一条命令看引擎对一套配置集作出决策。`npm run e2e -- <setDir>`（`outDir = <setDir>/out`；缺参数 → 打印 usage 一行 + 退出码 1）串起三步：
@@ -185,6 +207,8 @@ npx vitest run scripts/gen-ui-schemas.test.mjs     # generator unit tests + #85 
 npx vitest run scripts/gen-ui-schemas.e2e.test.mjs # e2e fixture deep-equals (3/4-level)
 npx vitest run scripts/config.test.mjs             # three config sets generate green (R2)
 npx vitest run scripts/gen-coverage.test.mjs       # regression net + 3-sub CLI acceptance (R3/R5)
+npx vitest run scripts/gen-dispatch-indicator-values.test.mjs     # dispatch values unit tests (#101)
+npx vitest run scripts/gen-dispatch-indicator-values.e2e.test.mjs # dispatch values e2e over 7 sets (#101)
 npx vitest                                            # watch 模式，随改随跑
 npm run lint                                          # oxlint
 npx vitest run <file> -t "R5"                     # single test by name (e.g. the acceptance test)
@@ -194,4 +218,6 @@ npx vitest run <file> -t "R5"                     # single test by name (e.g. th
 - **gen:colors 演示配置集**（`scripts/config-gen-color.test.mjs`）：把五套 `config-gen-color/` 配置集各复制到临时目录、子进程实跑真实脚本（不动仓库文件），断言上文各场景的预期输出与"文件保持原样"；集 1/4/5 剥离 key 证明可离线，集 2/3 调真实 LLM 重问全部 5 词（无 key 时自动跳过）
 - **gen:ui-schemas 演示配置集**（`scripts/config.test.mjs`）：把三套 `config/` 配置集各复制到临时目录、以显式 outDir 子进程实跑真实生成器（不动仓库文件，live `config/out` 断言不变），断言五份产物齐全、三套产物形态互异（平铺/两层/子聚合），且带备份的两套可剥离 key 离线跑完整 gen 链（backup current、文件字节不变）
 - **覆盖回归网 + 引擎 CLI 验收**（`scripts/gen-coverage.test.mjs`，#85）：六套源（live + 三套 config + 两套 e2e）进程内经 buildArtifacts 生成、signal-type 适配回引擎字符串数组形状、满填输入（每叶子取其类型首个非 NA 词）过 `expandRules` 不炸；3-sub-aggregates 另以真实 `cli.js` 子进程复现 #85 手工红测——`形态` 解析为一张派生票（非展平叶子）
+- **派发值生成单元测试**（`scripts/gen-dispatch-indicator-values.test.mjs`，#101）：2-nested 与 issue #101 合约示例逐字节一致、子聚合并集递归穿透（波段 含 形态 的叶子）、key 顺序与 note 保留、重复生成字节稳定、fail-closed 报错
+- **派发值生成端到端**（`scripts/gen-dispatch-indicator-values.e2e.test.mjs`，#101）：以子进程跑真实脚本；7 套配置集各复制到临时目录，只写该目录的 `indicator.values.yaml`，断言值与顶层形态、重复运行幂等；无参数时退出码 1 并打印 usage
 - **组件/逻辑测试**（`src/*.test.jsx`、`src/signal-progress.test.js`）：信号录入表单、进度统计与引擎横幅（#41）

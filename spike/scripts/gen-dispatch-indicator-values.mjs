@@ -4,11 +4,12 @@
 // type's signal list verbatim (NA included); aggregates and the top binding
 // take the recursive leaf union (depth-first, first-appearance order, deduped).
 // Fail-closed, reusing gen-ui-schemas' checks so error messages match. Run via
-// `npm run gen:dispatch_indicator_values` (spike/) or
-// `node spike/scripts/gen-dispatch-indicator-values.mjs [sourceDir]` (repo root).
+// `npm run gen:dispatch_indicator_values -- <sourceDir>` (spike/) or
+// `node spike/scripts/gen-dispatch-indicator-values.mjs <sourceDir>` (repo
+// root). Missing argument: one-line usage on stderr + exit 1.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { dump, load } from 'js-yaml'
 import {
   checkIndicatorKeys,
@@ -17,17 +18,7 @@ import {
   splitTopBinding,
 } from './gen-ui-schemas.mjs'
 
-const scriptDir = dirname(fileURLToPath(import.meta.url))
 const OUTPUT_FILE = 'indicator.values.yaml'
-const SET_DIRS = [
-  join(scriptDir, '..', 'config'),
-  join(scriptDir, 'config', '1-flat'),
-  join(scriptDir, 'config', '2-nested'),
-  join(scriptDir, 'config', '3-sub-aggregates'),
-  join(scriptDir, 'e2e', '3-level'),
-  join(scriptDir, 'e2e', '4-level'),
-  join(scriptDir, 'e2e', 'mixed-direction'),
-]
 
 // Scalar for block context via js-yaml so quoting matches YAML rules; a
 // multi-line dump (block scalar) would break the line writer, so quote those.
@@ -104,9 +95,11 @@ function generate(sourceDir) {
 const isMain =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
 if (isMain) {
-  const dirs = process.argv[2] ? [resolve(process.argv[2])] : SET_DIRS
-  for (const dir of dirs) {
-    generate(dir)
-    console.log(`wrote ${OUTPUT_FILE} to ${dir}`)
+  if (process.argv.length < 3) {
+    console.error('usage: npm run gen:dispatch_indicator_values -- <sourceDir>')
+    process.exit(1)
   }
+  const sourceDir = resolve(process.argv[2])
+  generate(sourceDir)
+  console.log(`wrote ${OUTPUT_FILE} to ${sourceDir}`)
 }
