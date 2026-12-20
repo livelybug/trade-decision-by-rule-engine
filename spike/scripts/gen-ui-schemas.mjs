@@ -95,7 +95,7 @@ const INDICATOR_KEYS = new Set(['name', 'type', 'note', 'children', 'rule'])
 // does not consume it.
 const SIGNAL_TYPE_KEYS = new Set(['type', 'signals', 'description'])
 
-function checkIndicatorKeys(rows) {
+export function checkIndicatorKeys(rows) {
   for (const row of rows) {
     for (const key of Object.keys(row)) {
       if (!INDICATOR_KEYS.has(key)) {
@@ -118,7 +118,7 @@ function checkIndicatorKeys(rows) {
 
 // The engine requires globally unique names (fact keys overwrite each other)
 // without '.' (it would corrupt the interpolated JSON path).
-function checkIndicatorNames(rows, seen = new Set()) {
+export function checkIndicatorNames(rows, seen = new Set()) {
   for (const row of rows) {
     if (typeof row.name !== 'string' || row.name === '') {
       throw new Error('indicator entry is missing "name"')
@@ -262,7 +262,7 @@ function checkRulesKeys(entries) {
 // sub-aggregates (ADR 0001: looked up by type, never by rule content — a
 // sub-aggregate's unproduced leaf signals stay referenceable). For 顶层综合
 // (`top`) the participants are all first-level rows, i.e. every leaf in the tree.
-function leafTypeUnion(rows, signalsByType, union = new Set()) {
+export function leafTypeUnion(rows, signalsByType, union = new Set()) {
   for (const row of rows) {
     if (row.children) {
       leafTypeUnion(row.children, signalsByType, union)
@@ -322,7 +322,7 @@ function checkCoverage(rows, rulesByNumber, signalsByType) {
 // The last indicator.yaml entry must be exactly `rule: 1` — the top binding
 // (顶层综合固定绑定为 1 号). It is not a form row: it takes no id and never
 // enters the RJSF artifacts.
-function splitTopBinding(entries) {
+export function splitTopBinding(entries) {
   const ruleOnly = (e) =>
     e !== null && typeof e === 'object' && Object.keys(e).length === 1 && 'rule' in e
   if (!ruleOnly(entries[entries.length - 1])) {
