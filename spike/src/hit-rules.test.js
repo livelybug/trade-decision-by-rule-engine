@@ -1,5 +1,5 @@
 // hit-rules.test.js — #43 hitRules 单元：fired events → 面板行（humanize 名称 +
-// 配置条件摘要）。期望文本来自真实 runEngine 事件与 config/out/rules.json。
+// 配置条件摘要）。期望文本来自实测 runEngine 事件夹具与 config/out/rules.json。
 import { expect, test } from 'vitest'
 import { hitRules } from './hit-rules.js'
 import rules from '@config/out/rules.json'

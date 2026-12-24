@@ -11,7 +11,7 @@ import rules from '@config/out/rules.json'
 import signalTypes from '@config/out/signal-type.json'
 import './App.css'
 
-// #41/#42：App 持有整棵引擎树（runEngine 的 tree），同一份状态两处消费——
+// #41/#42：App 持有整棵引擎树（runEngine 的 tree），同一份状态三处消费——
 // 横幅综合结论 = tree.overall（#41，raw 词：多/空/等待/未就绪…）；聚合行
 // （type 1）只读展示词，SignalForm 内 derivedOf(tree, 行名) 取值（#42）。
 // #43：同一份 runEngine 结果的第三个消费者——events → 命中规则面板。

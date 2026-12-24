@@ -5,6 +5,8 @@
 // Output: [{name:'Forecast → 未就绪', cond:'未就绪 ≥ 1'},
 //          {name:'顶层综合 → 多', cond:'多 ≥ 2 且 等待 = 0 且 不能多 = 0'}]
 // Input:  events = []  →  Output: []
+// Failure: event 的 indicator/signal 或 action 在 rules 配置里找不到 → throw TypeError
+//          （events 与 rules 同源；非 derived 的 event 一律按 trade 的 action 处理）
 const OPERATOR_SYMBOLS = {
   equal: '=',
   greaterThanInclusive: '≥',
