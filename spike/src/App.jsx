@@ -5,47 +5,36 @@ import { colors } from './colors'
 import { runEngine } from './engine/index'
 import { toEngineSignalType } from './engine/signal-type-adapter'
 import { toFacts } from './to-facts'
+import { hitRules } from './hit-rules'
 import initialFormData from '@config/out/formData.json'
 import rules from '@config/out/rules.json'
 import signalTypes from '@config/out/signal-type.json'
 import './App.css'
 
-// 命中规则：规则引擎接入前的静态示例（对齐设计稿面板）
-const HIT_RULES = [
-  {
-    name: '方向性多数派',
-    cond: '已录入的方向性信号（多 / 空，不能空 / 不能多按类归并）形成多数派时触发',
-  },
-  {
-    name: '关键位限制',
-    cond: '不能空（近支撑）与不能多（近阻力）同时成立，开仓方向受限',
-  },
-  {
-    name: '条件过滤未通过',
-    cond: '存在「等待」信号（MAs flatten / 更高周期），暂不满足开仓条件',
-  },
-]
-
 // #41/#42：App 持有整棵引擎树（runEngine 的 tree），同一份状态两处消费——
 // 横幅综合结论 = tree.overall（#41，raw 词：多/空/等待/未就绪…）；聚合行
 // （type 1）只读展示词，SignalForm 内 derivedOf(tree, 行名) 取值（#42）。
+// #43：同一份 runEngine 结果的第三个消费者——events → 命中规则面板。
 // 表单每次变更异步重跑；signal-type.json 是富形状（{word,class}），runEngine
 // 前经适配器转 string[]。
 const engineSignalTypes = toEngineSignalType(signalTypes)
 
 function App() {
   const [formData, setFormData] = useState(initialFormData)
-  const [tree, setTree] = useState(null)
+  const [run, setRun] = useState(null)
+  const tree = run?.tree
+  const events = run?.events ?? []
   const [rulesOpen, setRulesOpen] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const { total, filled } = signalProgress(formData)
   // 未输入是 UI 态（0 已填），显式覆盖引擎默认（空表引擎会答未就绪）
   const off = filled === 0
+  const ruleRows = hitRules(events, rules)
 
   useEffect(() => {
     let live = true // last-write-wins：变更期间旧 run 的落盘被丢弃
     runEngine(toFacts(formData), rules, engineSignalTypes).then(
-      (r) => live && setTree(r.tree)
+      (r) => live && setRun(r)
     )
     return () => {
       live = false
@@ -104,12 +93,16 @@ function App() {
         {rulesOpen && (
           <div className="rules" id="rules-panel">
             <div className="rules-list">
-              {HIT_RULES.map((rule) => (
-                <div className="rule" key={rule.name}>
-                  <span className="rule-name">{rule.name}</span>
-                  <span className="rule-cond">{rule.cond}</span>
-                </div>
-              ))}
+              {ruleRows.length === 0 ? (
+                <div className="rules-empty">暂无命中规则</div>
+              ) : (
+                ruleRows.map((rule) => (
+                  <div className="rule" key={rule.name}>
+                    <span className="rule-name">{rule.name}</span>
+                    <span className="rule-cond">{rule.cond}</span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}

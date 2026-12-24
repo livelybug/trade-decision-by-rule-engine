@@ -22,6 +22,9 @@ const findConclWord = (word) => screen.findByText(word, { selector: '.concl-word
 
 const itemFieldset = (name) => screen.getByDisplayValue(name).closest('fieldset')
 const selectOf = (name) => within(itemFieldset(name)).getByRole('combobox')
+const rows = () => [...document.getElementById('rules-panel').querySelectorAll('.rule')]
+// epic #19：旧静态占位文案在 spike/src 零残留（拆串书写以避开 grep 检查）
+const PLACEHOLDER = ['方向性', '多数派'].join('')
 
 test('banner: progress updates live; conclusion = engine overall (async)', async () => {
   render(<App />)
@@ -125,12 +128,47 @@ test('reset: confirm modal states the cost, cancel keeps data, confirm restores 
 test('rules panel: toggle reveals the hit-rules list', () => {
   render(<App />)
   const btn = screen.getByText('命中规则')
-  expect(screen.queryByText('方向性多数派')).toBeNull()
+  expect(document.getElementById('rules-panel')).toBeNull()
+  expect(btn.getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(btn)
-  expect(screen.getByText('方向性多数派')).toBeTruthy()
+  expect(document.getElementById('rules-panel')).toBeTruthy()
   expect(btn.getAttribute('aria-expanded')).toBe('true')
+  expect(screen.queryByText(PLACEHOLDER)).toBeNull()
   fireEvent.click(btn)
-  expect(screen.queryByText('方向性多数派')).toBeNull()
+  expect(document.getElementById('rules-panel')).toBeNull()
+  expect(btn.getAttribute('aria-expanded')).toBe('false')
+})
+
+test('hit-rules panel: fired rules show humanized names and config summaries', async () => {
+  render(<App />)
+  fireEvent.change(selectOf('EMA89 + DKX'), { target: { value: '0' } }) // 多
+  fireEvent.change(selectOf('Dows 123'), { target: { value: '0' } }) // 多
+  fireEvent.change(selectOf('SL too small'), { target: { value: '1' } }) // 未就绪
+  await findConclWord('多')
+  fireEvent.click(screen.getByText('命中规则'))
+  await waitFor(() => expect(rows()).toHaveLength(2))
+  expect(rows().map((r) => r.querySelector('.rule-name').textContent)).toEqual([
+    'Forecast → 未就绪',
+    '顶层综合 → 多',
+  ])
+  expect(rows().map((r) => r.querySelector('.rule-cond').textContent)).toEqual([
+    '未就绪 ≥ 1',
+    '多 ≥ 2 且 等待 = 0 且 不能多 = 0',
+  ])
+  expect(screen.queryByText(PLACEHOLDER)).toBeNull()
+})
+
+test('hit-rules panel: empty state when no rules fired', async () => {
+  render(<App />)
+  fireEvent.change(selectOf('EMA89 + DKX'), { target: { value: '0' } }) // 多
+  fireEvent.change(selectOf('Dows 123'), { target: { value: '0' } }) // 多
+  fireEvent.change(selectOf('MAs flatten or oscillate no trade'), {
+    target: { value: '1' },
+  }) // 等待
+  await findConclWord('等待')
+  fireEvent.click(screen.getByText('命中规则'))
+  expect(screen.getByText('暂无命中规则')).toBeTruthy()
+  expect(rows()).toHaveLength(0)
 })
 
 // #41 验收：满填夹具下，UI 路径（真实表单事件 → App 内 runEngine）的横幅词

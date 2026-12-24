@@ -91,6 +91,7 @@
 .rule > span { display: block; }
 .rule-name { font: 600 14px/1.29 var(--font-body); }
 .rule-cond { font-size: 14px; color: var(--ink-muted-48); }
+.rules-empty { padding: var(--sp-2) 0; font-size: 14px; color: var(--ink-muted-48); }
 @keyframes fadein {
   from {
     opacity: 0;
