@@ -16,3 +16,13 @@ Default triage label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`
 ### Domain docs
 
 Single-context layout: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
+
+# Project Structure
+## Source code root
+* spike/
+## Pre-Processing scripts
+* spike/scripts
+## Frontend - React.js
+* spike/src
+## Rule Engine
+* spike/src/engine
