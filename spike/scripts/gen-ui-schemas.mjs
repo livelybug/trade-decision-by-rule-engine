@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { load } from 'js-yaml'
+import { buildColorClassMap } from './color-entries.mjs'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const SOURCE_DIR = join(scriptDir, '..', 'config')
@@ -142,38 +143,13 @@ function checkSignalTypeKeys(entries) {
   }
 }
 
-// color.yaml (issue #39) closed struct, same style. note is a known ignore:
-// the rubric evidence for the LLM step, generation does not consume it.
-const COLOR_KEYS = new Set(['class', 'color', 'words', 'note'])
-
-function checkColorsKeys(entries) {
-  for (const entry of entries) {
-    for (const key of Object.keys(entry)) {
-      if (!COLOR_KEYS.has(key)) {
-        throw new Error(`unknown key ${key} for color class ${entry.class}`)
-      }
-    }
-  }
-}
-
 // word→display class from color.yaml, fail-closed (issue #39): a class may
 // appear once, a word may sit under exactly one class, every signal word must
 // have a class, and no color.yaml word may go stale (no signal type uses it).
-// The class set comes from color.yaml — never hardcoded.
+// The class set comes from color.yaml — never hardcoded. The shared structure
+// checks come from color-entries.mjs; these coverage loops are generator-specific.
 function wordToClass(signalTypes, colors) {
-  checkColorsKeys(colors)
-  const seenClasses = new Set()
-  const map = new Map()
-  for (const entry of colors) {
-    if (seenClasses.has(entry.class)) throw new Error(`duplicate color class ${entry.class}`)
-    seenClasses.add(entry.class)
-    for (const word of entry.words) {
-      if (map.has(word)) {
-        throw new Error(`word ${word} appears under classes ${map.get(word)} and ${entry.class}`)
-      }
-      map.set(word, entry.class)
-    }
-  }
+  const map = buildColorClassMap(colors)
   const used = new Set(signalTypes.flatMap((t) => t.signals))
   for (const word of used) {
     if (!map.has(word)) throw new Error(`signal word ${word} has no class in color.yaml`)
@@ -383,7 +359,6 @@ function topEntry(rows, rulesByNumber, signalsByType) {
 
 export function buildArtifacts(indicators, signalTypes, rules, colors) {
   if (!Array.isArray(rules)) throw new Error('rules.yaml must be a list of rule entries')
-  if (!Array.isArray(colors)) throw new Error('color.yaml must be a list of class entries')
   const rows = splitTopBinding(indicators)
   checkIndicatorKeys(rows)
   checkIndicatorNames(rows)
