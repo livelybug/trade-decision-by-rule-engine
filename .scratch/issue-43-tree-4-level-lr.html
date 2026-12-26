@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Issue #43 · 命中规则面板 — Vote tree 4-level (left → right)</title>
+<style>
+  /* ===== 设计 tokens：同 spike/src/index.css（Apple 设计语言） ===== */
+  :root {
+    --canvas: #ffffff;
+    --canvas-parchment: #f5f5f7;
+    --surface-pearl: #fafafc;
+    --ink: #1d1d1f;
+    --ink-muted-80: #333333;
+    --ink-muted-48: #7a7a7a;
+    --divider-soft: #f0f0f0;
+    --hairline: #e0e0e0;
+    --primary: #0066cc;
+    --primary-focus: #0071e3;
+    --on-primary: #ffffff;
+
+    --r-md: 11px;
+    --r-lg: 18px;
+    --r-pill: 9999px;
+
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 24px;
+    --sp-6: 32px;
+
+    --t-fast: 200ms;
+    --t-mid: 280ms;
+
+    --font-body: 'SF Pro Text', system-ui, -apple-system, 'PingFang SC',
+      'Helvetica Neue', sans-serif;
+    --font-display: 'SF Pro Display', system-ui, -apple-system, 'PingFang SC',
+      sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    font: 400 17px/1.47 var(--font-body);
+    letter-spacing: -0.374px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--primary-focus); outline-offset: 2px; }
+  svg { display: block; }
+
+  /* ===== 页面说明 ===== */
+  .page {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 44px 24px 72px;
+  }
+  .eyebrow {
+    margin: 0;
+    font: 700 12px/1.4 var(--font-body);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--primary);
+  }
+  h1 {
+    margin: 8px 0 10px;
+    font: 600 clamp(30px, 5vw, 40px)/1.1 var(--font-display);
+    letter-spacing: -0.5px;
+  }
+  .lede {
+    max-width: 50em;
+    margin: 0;
+    color: var(--ink-muted-80);
+  }
+  .legend {
+    display: grid;
+    gap: var(--sp-2);
+    margin-top: var(--sp-5);
+  }
+  .lg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    font-size: 14px;
+  }
+  .lg-k {
+    flex: none;
+    min-width: 10em;
+    white-space: nowrap;
+    color: var(--ink-muted-48);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+  .lg-v { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .lg-v b { font-weight: 600; }
+  .lg-note { color: var(--ink-muted-48); font-size: 12.5px; }
+
+  /* 图例里的小标记（与树节点同款） */
+  .marker-slot { flex: none; width: 12px; display: inline-flex; align-items: center; justify-content: center; }
+  .marker { border-radius: 50%; display: block; flex: none; }
+  .root-mark { width: 12px; height: 12px; background: var(--ink); box-shadow: 0 0 0 3px rgba(29, 29, 31, 0.08); }
+  .node-mark { width: 10px; height: 10px; border: 2px solid var(--ink); background: var(--canvas); }
+  .leaf-mark { width: 6px; height: 6px; background: var(--ink-muted-48); }
+
+  /* ===== 模拟横幅 + 命中规则面板 ===== */
+  .stage {
+    margin-top: var(--sp-5);
+    border: 1px solid var(--hairline);
+    border-radius: 24px;
+    background: var(--canvas);
+    overflow: hidden;
+  }
+  .banner-in {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-4);
+    padding: var(--sp-4) 24px var(--sp-3);
+  }
+  .concl {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-2);
+    min-width: 8.5em;
+  }
+  .concl-word {
+    display: inline-block;
+    font: 600 clamp(28px, 5vw, 36px)/1.1 var(--font-display);
+    transition: color var(--t-mid);
+  }
+  .concl-word.off { color: var(--ink-muted-48); }
+  .progress {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 4px 10px;
+    background: var(--canvas);
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-md);
+  }
+  .progress b {
+    display: inline-block;
+    font: 600 14px/1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .progress span { font-size: 12px; color: var(--ink-muted-48); }
+  .rules-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    padding: var(--sp-2);
+    font-size: 17px;
+    color: var(--primary);
+    transition: color var(--t-fast);
+  }
+  .rules-btn:active { color: var(--primary-focus); }
+  .rules-btn .chev { transition: transform var(--t-fast); }
+  .rules-btn .chev.closed { transform: rotate(-90deg); }
+  .rules { padding: 0 24px var(--sp-4); animation: fadein var(--t-mid) both; }
+  .rules.closed { display: none; }
+  @keyframes fadein {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .rules-card {
+    padding: 4px 6px;
+    background: var(--canvas);
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-lg);
+  }
+
+  /* ===== 横向投票树（叶子在最左列，从左向右生长） ===== */
+  .tree-wrap { position: relative; }
+  .tree-scroll { overflow-x: auto; padding: 4px 0; }
+  .tree-canvas {
+    position: relative;
+    margin: 0 auto;
+  }
+  .tree-empty {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--ink-muted-48);
+    pointer-events: none;
+  }
+  .tree-empty.gone { display: none; }
+
+  .edges {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .edge {
+    fill: none;
+    stroke: var(--hairline);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+    transition:
+      stroke-dashoffset 420ms var(--ease-out),
+      opacity 200ms ease;
+  }
+  .edge.on {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .tnode {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 164px;
+    height: 36px;
+    padding: 0 8px;
+    border-radius: var(--r-md);
+    text-align: left;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-10px);
+    transition:
+      opacity 260ms ease,
+      transform 320ms var(--ease-out),
+      background var(--t-fast);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .tnode.open {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .tnode.unfolded { z-index: 3; }
+  button.tnode:hover { background: var(--canvas-parchment); }
+  button.tnode:focus-visible { outline-offset: -2px; }
+  .tree-canvas.snap .tnode,
+  .tree-canvas.snap .edge { transition: none !important; }
+
+  .tnode.root {
+    background: var(--surface-pearl);
+    border: 1px solid var(--divider-soft);
+  }
+  .tnode.root:hover { background: var(--canvas-parchment); }
+
+  .node-name {
+    font: 500 15px/1.4 var(--font-body);
+    letter-spacing: -0.224px;
+    color: var(--ink);
+  }
+  .tnode.agg .node-name { font-weight: 600; }
+  .tnode.root .node-name { font-size: 17px; font-weight: 600; }
+  .dot { color: var(--ink-muted-48); }
+
+  .vote {
+    display: inline-block;
+    font-weight: 600;
+    transition: color var(--t-fast);
+  }
+  .tnode.leaf .vote { font-size: 15px; }
+  .tnode.agg .vote { font-size: 15px; }
+  .tnode.root .vote { font-size: 17px; }
+
+  .chev-node {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    margin-left: auto;
+    color: var(--ink-muted-48);
+    transition: transform var(--t-fast);
+  }
+  .tnode.unfolded .chev-node { transform: rotate(90deg); }
+
+  .tally {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+  .token {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    padding: 2px 8px;
+    border: 1px solid var(--divider-soft);
+    border-radius: var(--r-pill);
+    background: var(--canvas);
+    line-height: 1.5;
+  }
+  .tw {
+    font: 600 12px/1.5 var(--font-body);
+    letter-spacing: -0.1px;
+  }
+  .tc {
+    display: inline-block;
+    font: 500 12px/1.5 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-muted-48);
+  }
+  .tc.on { color: var(--ink); font-weight: 700; }
+
+  /* 点击聚合节点 / 根就地展开的完整计票（锚在节点下方） */
+  .tdrawer {
+    position: absolute;
+    left: 2px;
+    top: calc(100% + 6px);
+    display: block;
+    width: max-content;
+    max-width: 280px;
+    padding: 6px 8px;
+    background: var(--canvas);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.10);
+    text-align: left;
+    white-space: normal;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+    pointer-events: none;
+    transition:
+      opacity 180ms ease,
+      transform 180ms ease,
+      visibility 180ms;
+  }
+  .tnode.root .tdrawer { left: auto; right: 0; }
+  .tnode.unfolded .tdrawer {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+
+  /* 悬停 / 聚焦时的完整计票浮层 */
+  .tally-pop {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 100;
+    max-width: min(calc(100vw - 24px), 420px);
+    padding: 8px 10px;
+    background: var(--canvas);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity 160ms ease,
+      transform 160ms ease,
+      visibility 160ms;
+  }
+  .tally-pop.show {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+  .pop-label {
+    margin-bottom: 4px;
+    font-size: 11px;
+    color: var(--ink-muted-48);
+    letter-spacing: 0.02em;
+  }
+
+  /* ===== 演示控制条 ===== */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 24px;
+    border-top: 1px solid var(--hairline);
+    background: var(--surface-pearl);
+  }
+  .ctl {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    min-width: 72px;
+    padding: 0 14px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-pill);
+    background: var(--canvas);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.65),
+      0 1px 2px rgba(0, 0, 0, 0.04);
+    font-size: 14px;
+    transition:
+      transform var(--t-fast) cubic-bezier(0.34, 1.56, 0.64, 1),
+      background var(--t-fast);
+  }
+  .ctl:hover { background: var(--canvas-parchment); }
+  .ctl:active { transform: scale(0.96); }
+  .ctl.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
+  }
+  .ctl.primary:hover { background: var(--primary-focus); }
+
+  .dots { display: flex; flex-wrap: wrap; gap: 6px; margin-left: 4px; }
+  .dot-btn {
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--hairline);
+    border-radius: 50%;
+    background: var(--canvas);
+    font: 600 10px/1 var(--font-mono);
+    color: var(--ink-muted-48);
+    transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+  }
+  .dot-btn.done { color: var(--ink); }
+  .dot-btn.current {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
+  }
+  .caption {
+    flex: 1 1 100%;
+    margin: 2px 0 0;
+    min-height: 1.5em;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink-muted-80);
+  }
+  .footnote {
+    margin: var(--sp-4) 0 0;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--ink-muted-48);
+  }
+
+  @media (max-width: 640px) {
+    .page { padding: 28px 14px 56px; }
+    .banner-in, .controls { padding-left: 14px; padding-right: 14px; }
+    .rules { padding: 0 14px var(--sp-4); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+    .tnode { transform: none; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="intro">
+    <p class="eyebrow">Issue #43 · 命中规则面板 · 4-level 配置集</p>
+    <h1>Vote tree — 4-level · left → right</h1>
+    <p class="lede">
+      树从左向右生长：叶子（直接指标）全部排在最左列；聚合节点按层级排在各自的列，随叶子被录入而逐层出现并累加；
+      最右列是根 综合。节点与根只显示 name · 结论；悬停弹出完整零初始化计票，点击就地展开 / 收起。
+    </p>
+    <div class="legend" aria-label="图例">
+      <div class="lg">
+        <span class="lg-k">叶子 · 直接指标</span>
+        <span class="lg-v"><span class="marker-slot"><span class="marker leaf-mark"></span></span><b>趋势</b> <span class="dot">·</span> <span class="vote" style="color: red">多</span></span>
+      </div>
+      <div class="lg">
+        <span class="lg-k">节点 · 聚合指标</span>
+        <span class="lg-v"><span class="marker-slot"><span class="marker node-mark"></span></span><b>波段</b> <span class="dot">·</span> <span class="vote" style="color: red">不能空</span> <span class="lg-note">悬停看计票 · 点击展开</span></span>
+      </div>
+      <div class="lg">
+        <span class="lg-k">根 · 综合</span>
+        <span class="lg-v"><span class="marker-slot"><span class="marker root-mark"></span></span><b>综合</b> <span class="dot">·</span> <span class="vote" style="color: orange">等待</span> <span class="lg-note">悬停看顶部计票 · 点击展开</span></span>
+      </div>
+    </div>
+  </header>
+
+  <section class="stage" aria-label="命中规则面板动态预览">
+    <div class="banner">
+      <div class="banner-in">
+        <div class="concl">
+          <span class="concl-word off" id="overall">未输入</span>
+          <div class="progress" role="status" aria-label="录入进度">
+            <b id="filled">0</b><span>/ 6</span>
+          </div>
+        </div>
+        <button type="button" class="rules-btn" id="toggle" aria-expanded="true" aria-controls="rules-panel">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="chev">
+            <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          命中规则
+        </button>
+      </div>
+      <div class="rules" id="rules-panel">
+        <div class="rules-card">
+          <div class="tree-wrap">
+            <div class="tree-scroll">
+              <div class="tree-canvas" id="tree-canvas"></div>
+            </div>
+            <p class="tree-empty" id="empty">尚无输入 · 录入任一指标后，投票树会从左侧叶子长到右侧的根</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="ctl primary" id="play">播放</button>
+      <button type="button" class="ctl" id="replay">重播</button>
+      <div class="dots" id="dots" role="group" aria-label="步骤"></div>
+      <p class="caption" id="caption"></p>
+    </div>
+  </section>
+
+  <p class="footnote">
+    数据来自 spike/scripts/e2e/4-level 配置集（综合 → 波段 → 形态 → 中继，4 层嵌套；叶子 6 个：趋势、动能、旗形、三角、目标位、止损）。
+    列 = 该节点到最远叶子的层级：最左列是全部叶子，最右列是根 综合；连线的方向是从叶子流向父节点（从左到右）。
+  </p>
+</main>
+
+<div class="tally-pop" id="tally-pop" role="tooltip">
+  <div class="pop-label">完整计票</div>
+  <div id="pop-body"></div>
+</div>
+
+<script>
+(() => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  // 展示类别 → 颜色（同 color.yaml / spike/src/colors.js 的词→类别→CSS 色词）
+  const COLOR = {
+    '多': 'red', '不能空': 'red',
+    '空': 'green', '不能多': 'green',
+    '等待': 'orange', '未就绪': 'orange',
+    'NA': 'grey', '临界点提醒': 'grey',
+  }
+  const colorOf = (word) => COLOR[word] || 'var(--ink-muted-48)'
+
+  // ===== 4-level 树配置（indicator.yaml 顺序；tally 为固定展示顺序，按类型枚举序） =====
+  const TREE = {
+    kind: 'root', name: '综合',
+    tally: ['多', '空', '等待', '不能空', '不能多', '未就绪'],
+    topVote: (t) => {
+      if (t['多'] >= 2 && t['等待'] === 0 && t['不能多'] === 0 && t['未就绪'] === 0) return '多'
+      if (t['空'] >= 2 && t['等待'] === 0 && t['不能空'] === 0 && t['未就绪'] === 0) return '空'
+      if (t['不能多'] >= 1 && t['空'] < 2) return '不能多'
+      if (t['不能空'] >= 1 && t['多'] < 2 && t['不能多'] === 0) return '不能空'
+      if (t['未就绪'] >= 1 && t['不能多'] === 0 && t['不能空'] === 0) return '未就绪'
+      return '等待'
+    },
+    children: [
+      { kind: 'direct', name: '趋势' },
+      {
+        kind: 'agg', name: '波段',
+        tally: ['多', '空', '等待', '不能空', '不能多'],
+        resolve: (c) =>
+          c['多'] >= 2 ? '多'
+            : c['空'] >= 2 ? '空'
+              : c['不能多'] >= 1 ? '不能多'
+                : c['不能空'] >= 1 ? '不能空'
+                  : '等待',
+        children: [
+          { kind: 'direct', name: '动能' },
+          {
+            kind: 'agg', name: '形态',
+            tally: ['不能空', '不能多', '等待'],
+            resolve: (c) =>
+              c['等待'] === 1 ? '等待'
+                : c['不能多'] === 1 ? '不能多'
+                  : c['不能空'] >= 1 ? '不能空'
+                    : 'NA',
+            children: [
+              {
+                kind: 'agg', name: '中继',
+                tally: ['不能空', '不能多', '等待'],
+                resolve: (c) =>
+                  c['不能多'] === 1 ? '不能多'
+                    : c['不能空'] >= 1 ? '不能空'
+                      : c['等待'] === 2 ? '等待'
+                        : 'NA',
+                children: [
+                  { kind: 'direct', name: '旗形' },
+                  { kind: 'direct', name: '三角' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        kind: 'agg', name: '预测',
+        tally: ['未就绪'],
+        resolve: (c) => c['未就绪'] >= 1 ? '未就绪' : 'NA',
+        children: [
+          { kind: 'direct', name: '目标位' },
+          { kind: 'direct', name: '止损' },
+        ],
+      },
+    ],
+  }
+
+  // 演示脚本：每步一组输入变化（null = 清空），对应真实引擎语义
+  const ACTIONS = [
+    { sets: [['趋势', '多']], note: '趋势 = 多 — 首条输入：叶子出现在最左列；综合根同时出现在最右列（等待 1 来自 波段 的默认票）' },
+    { sets: [['动能', '多']], note: '动能 = 多 — 波段 节点在自己的列出现，连线从动能拉到波段' },
+    { sets: [['三角', '不能空']], note: '三角 = 不能空 — 连线逐层向右：中继 → 形态 → 波段 依次派生 不能空，综合结论一次翻为 不能空' },
+    { sets: [['旗形', '等待']], note: '旗形 = 等待 — 第二个叶子接入中继，中继 计票累加到 等待 1，仍是 不能空' },
+    { sets: [['目标位', '未就绪']], note: '目标位 = 未就绪 — 预测 节点出现；综合 计票多出 未就绪 1，结论仍是 不能空' },
+    { sets: [['止损', '未就绪']], note: '止损 = 未就绪 — 预测 计票累加到 未就绪 2 ⇒ 未就绪' },
+    { sets: [['三角', '等待']], note: '三角 改为 等待 — 中继 / 形态 / 波段 三层一起改投 等待，综合结论翻为 未就绪' },
+    { sets: [['旗形', null]], note: '清空 旗形 — 中继 / 形态 回落默认 NA，节点保留（三角 仍有输入）' },
+    { sets: [['三角', null]], note: '清空 三角 — 中继 与 形态 一起淡出，连向它们的线收起（波段 仍靠 动能 保留）' },
+    { sets: [['目标位', null], ['止损', null]], note: '清空 目标位 与 止损 — 预测 淡出，综合结论回到默认 等待' },
+  ]
+
+  // 由输入状态递归算出与引擎一致的树模型
+  function computeNode(cfg, state) {
+    if (cfg.kind === 'direct') {
+      const w = state[cfg.name]
+      const word = w && w !== 'NA' ? w : null
+      return { kind: 'direct', name: cfg.name, visible: !!word, word }
+    }
+    const children = cfg.children.map((c) => computeNode(c, state))
+    const visible = children.some((c) => c.visible)
+    const tally = Object.fromEntries(cfg.tally.map((k) => [k, 0]))
+    for (const c of children) {
+      if (c.kind === 'direct') {
+        if (c.word && c.word in tally) tally[c.word]++
+      } else if (c.vote in tally) tally[c.vote]++
+    }
+    const vote = cfg.kind === 'root' ? cfg.topVote(tally) : cfg.resolve(tally)
+    return { kind: cfg.kind, name: cfg.name, visible, tally, vote, children }
+  }
+
+  const states = [{}]
+  for (const a of ACTIONS) {
+    const s = { ...states[states.length - 1] }
+    for (const [name, word] of a.sets) {
+      if (word === null) delete s[name]
+      else s[name] = word
+    }
+    states.push(s)
+  }
+  const models = states.map((s) => ({ ...computeNode(TREE, s), filled: Object.keys(s).length }))
+
+  // ===== 横向布局：叶子在最左列（col 0），聚合节点按到最远叶子的层级分列，根在最右列 =====
+  const W = 164
+  const H = 36
+  const GAP = 30
+  const PAD = 16
+  const TOP = 18
+  const ROW_H = 64
+
+  function edgePath(x1, y1, x2, y2) {
+    if (Math.abs(y1 - y2) < 0.5) return `M${x1},${y1} H${x2}`
+    const lane = x2 - GAP / 2
+    const r = 7
+    const s = y2 > y1 ? 1 : -1
+    return `M${x1},${y1} H${lane - r} Q${lane},${y1} ${lane},${y1 + s * r} V${y2 - s * r} Q${lane},${y2} ${lane + r},${y2} H${x2}`
+  }
+
+  function computeLayout(rootCfg) {
+    const nodes = []
+    const byName = new Map()
+    function walk(cfg, parent) {
+      const item = { cfg, name: cfg.name, kind: cfg.kind, parent, children: [] }
+      if (cfg.kind !== 'direct') item.children = cfg.children.map((c) => walk(c, item))
+      byName.set(item.name, item)
+      nodes.push(item)
+      return item
+    }
+    const root = walk(rootCfg, null)
+    const leaves = nodes.filter((n) => n.kind === 'direct')
+    leaves.forEach((l, i) => { l.row = i })
+    const colOf = (n) => {
+      if (n.kind === 'direct') return 0
+      return 1 + Math.max(...n.children.map(colOf))
+    }
+    for (const n of nodes) {
+      if (n.kind === 'direct') n.cy = TOP + n.row * ROW_H + H / 2
+    }
+    for (const n of nodes) {
+      if (n.kind !== 'direct') {
+        n.cy = n.children.reduce((s, c) => s + c.cy, 0) / n.children.length
+      }
+    }
+    for (const n of nodes) {
+      n.col = colOf(n)
+      n.x = PAD + n.col * (W + GAP)
+      n.y = n.cy - H / 2
+    }
+    const cols = Math.max(...nodes.map((n) => n.col)) + 1
+    const edges = []
+    for (const n of nodes) {
+      if (!n.parent) continue
+      edges.push({
+        child: n.name,
+        parent: n.parent.name,
+        targetCol: n.parent.col,
+        d: edgePath(n.x + W, n.cy, n.parent.x, n.parent.cy),
+      })
+    }
+    return {
+      root, nodes, byName, edges,
+      width: PAD * 2 + cols * W + (cols - 1) * GAP,
+      height: TOP + (leaves.length - 1) * ROW_H + H + 16,
+    }
+  }
+
+  const layout = computeLayout(TREE)
+
+  // ===== DOM =====
+  const canvasEl = document.getElementById('tree-canvas')
+  const overallEl = document.getElementById('overall')
+  const filledEl = document.getElementById('filled')
+  const emptyEl = document.getElementById('empty')
+  const captionEl = document.getElementById('caption')
+  const dotsEl = document.getElementById('dots')
+  const playBtn = document.getElementById('play')
+  const replayBtn = document.getElementById('replay')
+  const toggleBtn = document.getElementById('toggle')
+  const panel = document.getElementById('rules-panel')
+  const popEl = document.getElementById('tally-pop')
+  const popBody = document.getElementById('pop-body')
+
+  canvasEl.style.width = layout.width + 'px'
+  canvasEl.style.height = layout.height + 'px'
+
+  const NS = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(NS, 'svg')
+  svg.setAttribute('class', 'edges')
+  svg.setAttribute('width', layout.width)
+  svg.setAttribute('height', layout.height)
+  const edgeRefs = []
+  for (const e of layout.edges) {
+    const p = document.createElementNS(NS, 'path')
+    p.setAttribute('d', e.d)
+    p.setAttribute('pathLength', '1')
+    p.setAttribute('class', 'edge')
+    svg.append(p)
+    edgeRefs.push({ ...e, el: p, on: false })
+  }
+  canvasEl.append(svg)
+
+  // ===== 悬停浮层 =====
+  let popRef = null
+
+  function fillTokens(wrap, keys, tally) {
+    for (const k of keys) {
+      const tok = document.createElement('span')
+      tok.className = 'token'
+      const w = document.createElement('span')
+      w.className = 'tw'
+      w.textContent = k
+      w.style.color = colorOf(k)
+      const c = document.createElement('span')
+      c.className = 'tc'
+      const n = tally[k] ?? 0
+      c.textContent = String(n)
+      c.classList.toggle('on', n > 0)
+      tok.append(w, c)
+      wrap.append(tok)
+    }
+  }
+
+  function refreshPop(ref) {
+    const wrap = document.createElement('span')
+    wrap.className = 'tally'
+    fillTokens(wrap, ref.keyTally, ref.tally)
+    popBody.replaceChildren(wrap)
+  }
+
+  function positionPop(anchor) {
+    popEl.style.left = '0px'
+    popEl.style.top = '0px'
+    const a = anchor.getBoundingClientRect()
+    const p = popEl.getBoundingClientRect()
+    let left = a.left + 4
+    if (left + p.width > window.innerWidth - 12) {
+      left = Math.max(12, window.innerWidth - 12 - p.width)
+    }
+    let top = a.bottom + 6
+    if (top + p.height > window.innerHeight - 12) {
+      top = Math.max(12, a.top - 6 - p.height)
+    }
+    popEl.style.left = left + 'px'
+    popEl.style.top = top + 'px'
+  }
+
+  function showPop(ref) {
+    popRef = ref
+    refreshPop(ref)
+    popEl.classList.add('show')
+    positionPop(ref.el)
+  }
+
+  function hidePop() {
+    if (!popRef) return
+    popRef = null
+    popEl.classList.remove('show')
+  }
+
+  window.addEventListener('scroll', hidePop, true)
+  window.addEventListener('resize', hidePop)
+
+  function buildTally(keys) {
+    const wrap = document.createElement('span')
+    wrap.className = 'tally'
+    const countEls = {}
+    for (const k of keys) {
+      const tok = document.createElement('span')
+      tok.className = 'token'
+      const w = document.createElement('span')
+      w.className = 'tw'
+      w.textContent = k
+      w.style.color = colorOf(k)
+      const c = document.createElement('span')
+      c.className = 'tc'
+      c.textContent = '0'
+      tok.append(w, c)
+      wrap.append(tok)
+      countEls[k] = c
+    }
+    return { wrap, countEls }
+  }
+
+  function markerSlot(cls) {
+    const slot = document.createElement('span')
+    slot.className = 'marker-slot'
+    const m = document.createElement('span')
+    m.className = 'marker ' + cls
+    slot.append(m)
+    return slot
+  }
+
+  const nodeRefs = new Map()
+
+  function buildLeaf(info) {
+    const el = document.createElement('div')
+    el.className = 'tnode leaf'
+    el.style.left = info.x + 'px'
+    el.style.top = info.y + 'px'
+    const nm = document.createElement('span')
+    nm.className = 'node-name'
+    nm.textContent = info.name
+    const dot = document.createElement('span')
+    dot.className = 'dot'
+    dot.textContent = '·'
+    const vote = document.createElement('span')
+    vote.className = 'vote'
+    el.append(markerSlot('leaf-mark'), nm, dot, vote)
+    canvasEl.append(el)
+    nodeRefs.set(info.name, {
+      name: info.name, kind: 'direct', col: info.col, el, vote,
+      visible: false, lastVote: null,
+    })
+  }
+
+  function buildBranch(info) {
+    const isRoot = info.kind === 'root'
+    const el = document.createElement('button')
+    el.type = 'button'
+    el.className = isRoot ? 'tnode root' : 'tnode agg'
+    el.style.left = info.x + 'px'
+    el.style.top = info.y + 'px'
+    el.setAttribute('aria-expanded', 'false')
+    const nm = document.createElement('span')
+    nm.className = 'node-name'
+    nm.textContent = info.name
+    const dot = document.createElement('span')
+    dot.className = 'dot'
+    dot.textContent = '·'
+    const vote = document.createElement('span')
+    vote.className = 'vote'
+    const chev = document.createElement('span')
+    chev.innerHTML = '<svg class="chev-node" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    const { wrap, countEls } = buildTally(info.cfg.tally)
+    const drawer = document.createElement('span')
+    drawer.className = 'tdrawer'
+    drawer.append(wrap)
+    el.append(markerSlot(isRoot ? 'root-mark' : 'node-mark'), nm, dot, vote, chev.firstChild, drawer)
+    canvasEl.append(el)
+
+    const ref = {
+      name: info.name, kind: info.kind, col: info.col, el, vote, countEls,
+      visible: false, lastVote: null, lastCounts: {}, tally: {}, keyTally: info.cfg.tally,
+    }
+    el.addEventListener('click', () => {
+      const unfolded = el.classList.toggle('unfolded')
+      el.setAttribute('aria-expanded', String(unfolded))
+      if (unfolded && popRef === ref) hidePop()
+    })
+    el.addEventListener('mouseenter', () => {
+      if (!el.classList.contains('unfolded')) showPop(ref)
+    })
+    el.addEventListener('mouseleave', () => { if (popRef === ref) hidePop() })
+    el.addEventListener('focus', () => { if (!el.classList.contains('unfolded')) showPop(ref) })
+    el.addEventListener('blur', () => { if (popRef === ref) hidePop() })
+    nodeRefs.set(info.name, ref)
+  }
+
+  for (const info of layout.nodes) {
+    if (info.kind === 'direct') buildLeaf(info)
+    else buildBranch(info)
+  }
+
+  function pulse(el) {
+    if (reduce) return
+    el.animate(
+      [{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }],
+      { duration: 380, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
+    )
+  }
+
+  function flip(el) {
+    if (reduce) return
+    el.animate(
+      [{ opacity: 0.15, transform: 'translateY(3px) scale(0.96)' }, { opacity: 1, transform: 'none' }],
+      { duration: 240, easing: 'ease-out' }
+    )
+  }
+
+  function setVote(ref, vote, animate) {
+    const changed = ref.lastVote !== null && ref.lastVote !== vote
+    ref.lastVote = vote
+    ref.vote.textContent = vote
+    ref.vote.style.color = colorOf(vote)
+    if (changed && animate) flip(ref.vote)
+  }
+
+  function setCounts(countEls, tally, last, animate) {
+    for (const [k, el] of Object.entries(countEls)) {
+      const n = tally[k] ?? 0
+      const prev = last[k]
+      if (prev !== undefined && prev !== n && animate) pulse(el)
+      el.textContent = String(n)
+      el.classList.toggle('on', n > 0)
+      last[k] = n
+    }
+  }
+
+  function applyNode(ref, model, animate, vis) {
+    if (model.visible !== ref.visible) {
+      if (model.visible && animate) ref.el.style.transitionDelay = (ref.col * 100) + 'ms'
+      else ref.el.style.transitionDelay = ''
+      ref.visible = model.visible
+      ref.el.classList.toggle('open', model.visible)
+    }
+    vis.set(ref.name, model.visible)
+    if (model.kind === 'direct') {
+      if (model.visible && model.word) setVote(ref, model.word, animate)
+      return
+    }
+    ref.tally = model.tally
+    setCounts(ref.countEls, model.tally, ref.lastCounts, animate)
+    setVote(ref, model.vote, animate)
+    if (!model.visible && popRef === ref) hidePop()
+    if (popRef === ref) refreshPop(ref)
+    for (const cm of model.children) applyNode(nodeRefs.get(cm.name), cm, animate, vis)
+  }
+
+  let lastOverall = null
+  let lastFilled = null
+
+  function apply(model, animate) {
+    const vis = new Map()
+    applyNode(nodeRefs.get('综合'), model, animate, vis)
+    for (const e of edgeRefs) {
+      const on = vis.get(e.child) === true && vis.get(e.parent) === true
+      if (on === e.on) continue
+      if (on && animate) e.el.style.transitionDelay = Math.max(0, e.targetCol * 100 - 60) + 'ms'
+      else e.el.style.transitionDelay = ''
+      e.on = on
+      e.el.classList.toggle('on', on)
+    }
+
+    const word = model.visible ? model.vote : '未输入'
+    if (lastOverall !== null && lastOverall !== word && animate) flip(overallEl)
+    overallEl.textContent = word
+    overallEl.style.color = model.visible ? colorOf(model.vote) : ''
+    overallEl.classList.toggle('off', !model.visible)
+    lastOverall = word
+
+    if (lastFilled !== null && lastFilled !== model.filled && animate) pulse(filledEl)
+    filledEl.textContent = String(model.filled)
+    lastFilled = model.filled
+
+    emptyEl.classList.toggle('gone', model.visible)
+  }
+
+  // ===== 播放控制 =====
+  const TOTAL = ACTIONS.length
+  const STEP_MS = 1500
+  let step = 0
+  let playing = false
+  let timer = null
+
+  for (let i = 0; i <= TOTAL; i++) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'dot-btn'
+    b.textContent = String(i)
+    b.title = i === 0 ? '空状态' : ACTIONS[i - 1].note
+    b.setAttribute('aria-label', i === 0 ? '跳到空状态' : `跳到步骤 ${i}`)
+    b.addEventListener('click', () => {
+      pause()
+      go(i)
+    })
+    dotsEl.append(b)
+  }
+  const dots = [...dotsEl.children]
+
+  function renderControls() {
+    playBtn.textContent = playing ? '暂停' : step >= TOTAL ? '重播' : '播放'
+    captionEl.textContent = step === 0
+      ? '空状态 — 没有任何输入，面板为空。'
+      : `步骤 ${step}/${TOTAL} · ${ACTIONS[step - 1].note}`
+    dots.forEach((d, i) => {
+      d.classList.toggle('current', i === step)
+      d.classList.toggle('done', i < step)
+    })
+  }
+
+  function go(n) {
+    step = Math.max(0, Math.min(TOTAL, n))
+    apply(models[step], true)
+    renderControls()
+  }
+
+  function snapTo(n) {
+    canvasEl.classList.add('snap')
+    step = n
+    apply(models[step], false)
+    renderControls()
+    void canvasEl.offsetHeight
+    requestAnimationFrame(() => canvasEl.classList.remove('snap'))
+  }
+
+  function tick() {
+    if (!playing) return
+    if (step >= TOTAL) {
+      playing = false
+      renderControls()
+      return
+    }
+    go(step + 1)
+    if (step >= TOTAL) {
+      playing = false
+      renderControls()
+      return
+    }
+    timer = setTimeout(tick, STEP_MS)
+  }
+
+  function play() {
+    if (playing) return
+    if (step >= TOTAL) snapTo(0)
+    playing = true
+    renderControls()
+    timer = setTimeout(tick, step === 0 ? 600 : STEP_MS)
+  }
+
+  function pause() {
+    playing = false
+    clearTimeout(timer)
+    renderControls()
+  }
+
+  playBtn.addEventListener('click', () => {
+    if (playing) pause()
+    else play()
+  })
+  replayBtn.addEventListener('click', () => {
+    pause()
+    snapTo(0)
+    play()
+  })
+  toggleBtn.addEventListener('click', () => {
+    const closed = panel.classList.toggle('closed')
+    toggleBtn.setAttribute('aria-expanded', String(!closed))
+    toggleBtn.querySelector('.chev').classList.toggle('closed', closed)
+  })
+
+  // ===== 初始化 =====
+  if (reduce) {
+    snapTo(TOTAL)
+  } else {
+    go(0)
+    setTimeout(() => { if (!playing && step === 0) play() }, 500)
+  }
+})()
+</script>
+</body>
+</html>
